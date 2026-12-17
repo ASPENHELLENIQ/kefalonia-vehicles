@@ -1,0 +1,188 @@
+
+/* ====================== βασική απόδοση ====================== */
+function render(){
+ const v=S.ui.view;
+ $$('#mainNav .tab').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
+ ['new','status','admin'].forEach(k=>{$('#view-'+k).hidden=(k!==v)});
+ renderBrand();renderBanner();
+ if(v==='new')renderNew();else if(v==='status')renderStatus();else renderAdmin();
+ if(S.ui.admin.modal)renderModal();
+ snapshotHot();
+}
+function renderBrand(){
+ const s=S.settings;
+ const parts=String(s.orgUnit||DEFAULT_SETTINGS.orgUnit).split(' · ');$('#brandUnit').innerHTML=`<b>${esc(parts[0])}</b>${parts.length>1?`<span>${esc(parts.slice(1).join(' · '))}</span>`:''}`;
+ $('#footOrg').textContent=s.orgUnit||DEFAULT_SETTINGS.orgUnit;
+ $('#footContact').textContent=[s.contactPhone?'Τηλ. '+s.contactPhone:'',s.contactNote||'',s.protocolEmail||''].filter(Boolean).join(' · ')||'—';
+ $('#footOp').textContent=s.operatorName?'Λειτουργία: '+s.operatorName:'';
+}
+function renderBanner(){
+ const b=$('#modeBanner');
+ if(S.mode==='connecting'){b.hidden=false;b.className='mode sync';b.textContent='Σύνδεση με τη βάση δεδομένων…';return}
+ if(S.mode==='local'){b.hidden=false;b.className='mode';b.textContent='Λειτουργία επίδειξης: τα δεδομένα αποθηκεύονται μόνο σε αυτή τη συσκευή.';return}
+ if(S.slow){b.hidden=false;b.className='mode';b.textContent='Η βάση δεδομένων αργεί να απαντήσει. Τα στοιχεία που βλέπετε μπορεί να μην είναι τα τελευταία.';return}
+ b.hidden=true
+}
+function onData(){
+ renderBanner();renderBrand();
+ const v=S.ui.view;
+ if(v==='new'){if(!S.ui.submitted){renderStrip();const c=$('#calGrid');if(c)renderCalInto();refreshSlotLabels()}}
+ else if(v==='status'){if(S.ui.statusResult&&S.mode!=='supabase')lookupStatus(true)}
+ else if(v==='admin'){if(inputFocusedIn('#adminWrap')||inputFocusedIn('#modalRoot')){S.ui.deferRender=true}else{renderAdmin();if(S.ui.admin.modal)renderModal()}}
+ snapshotHot();
+}
+function inputFocusedIn(sel){const a=document.activeElement;if(!a)return false;const root=$(sel);if(!root||!root.contains(a))return false;return /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&!/^(checkbox|radio|button|submit)$/.test(a.type)}
+document.addEventListener('focusout',()=>{if(S.ui.deferRender){S.ui.deferRender=false;setTimeout(()=>{if(!inputFocusedIn('#adminWrap')&&!inputFocusedIn('#modalRoot')&&S.ui.view==='admin'){renderAdmin();if(S.ui.admin.modal)renderModal()}},50)}});
+
+/* ====================== νέα δήλωση ====================== */
+function renderNew(){
+ if(!S.ui.form)S.ui.form=newForm();
+ const hero=$('#view-new .hero');if(hero)hero.hidden=!!(S.ui.submitted||S.ui.step>1);
+ renderStrip();
+ const w=$('#wizard');
+ if(S.ui.submitted){w.innerHTML=renderSuccess(S.ui.submitted);return}
+ const st=S.ui.step;const labels=['Ημερομηνία άφιξης','Στοιχεία εμπόρου','Οχήματα και ζώα','Έλεγχος και υποβολή'];
+ let html=`<div class="wiz-prog" aria-label="Πρόοδος"><div class="cap">Βήμα ${st} από 4 · ${labels[st-1]}</div><div class="bar">${labels.map((l,i)=>`<i class="${i+1<st?'done':i+1===st?'on':''}"></i>`).join('')}</div></div><div class="card-body">`;
+ if(st===1)html+=renderStep1();else if(st===2)html+=renderStep2();else if(st===3)html+=renderStep3();else html+=renderStep4();
+ html+='</div>';w.innerHTML=html;
+ if(st===1)renderCalInto();
+}
+function renderStrip(){
+ const el=$('#availStrip');if(!el)return;if(S.ui.submitted||S.ui.step>1){el.innerHTML='';el.hidden=true;return}
+ el.hidden=false;const start=minDate();let h='';
+ for(let i=0;i<14;i++){const d=addDays(start,i);const st=dayState(d);const sel=S.ui.form?.date===d;const dis=st==='off'||st==='closed'||st==='full';
+  h+=`<button type="button" class="chip ${st}${sel?' selected':''}" data-action="pickDate" data-date="${d}" ${dis?'aria-disabled="true"':''}><span class="d">${WD[wdIndex(d)]}</span><span class="dd">${fmtD(d).slice(0,5)}</span><span class="f">${dayLabel(d)}</span></button>`}
+ el.innerHTML=h;
+}
+function fieldHtml(path,label,opts={}){
+ const v=getPath(S.ui,path)??'';const err=S.ui.errors[path];const id='f_'+path.replace(/\./g,'_');
+ const attrs=`id="${id}" data-bind="${path}" ${opts.type==='textarea'?'':`type="${opts.type||'text'}"`} ${opts.inputmode?`inputmode="${opts.inputmode}"`:''} ${opts.autocomplete?`autocomplete="${opts.autocomplete}"`:''} ${opts.placeholder?`placeholder="${esc(opts.placeholder)}"`:''} ${opts.min!=null?`min="${opts.min}"`:''} ${opts.max!=null?`max="${opts.max}"`:''} ${opts.maxlength?`maxlength="${opts.maxlength}"`:''} ${opts.required?'required aria-required="true"':''} ${err?'aria-invalid="true"':''}`;
+ let ctrl;
+ if(opts.type==='select')ctrl=`<select ${attrs}><option value="">${esc(opts.placeholder||'Επιλέξτε…')}</option>${(opts.options||[]).map(o=>`<option value="${esc(o.v)}" ${String(v)===String(o.v)?'selected':''}>${esc(o.l)}</option>`).join('')}</select>`;
+ else if(opts.type==='textarea')ctrl=`<textarea ${attrs}>${esc(v)}</textarea>`;
+ else ctrl=`<input ${attrs} value="${esc(v)}">`;
+ return `<div class="field${err?' invalid':''}"><label for="${id}">${esc(label)}</label>${opts.hint?`<span class="hint">${esc(opts.hint)}</span>`:''}${err?`<span class="err">${esc(err)}</span>`:''}${ctrl}</div>`
+}
+function renderStep1(){
+ const f=S.ui.form;if(!S.ui.calMonth)S.ui.calMonth=minDate().slice(0,7);
+ const sel=f.date;const free=sel?freeFor(sel):0;const err=S.ui.errors.date||S.ui.errors.count;
+ return `<div class="wiz-h"><h2>Πότε θα φτάσει το όχημα στο νησί;</h2><p class="muted">Επιλέξτε ημέρα με διαθέσιμες θέσεις. Κάθε όχημα δεσμεύει μία θέση απολύμανσης.</p></div>
+ <div class="cal" id="calBox"><div class="cal-nav"><button type="button" class="btn secondary sm" data-action="calPrev" aria-label="Προηγούμενος μήνας">${ICON.arrowL}</button><h3 id="calTitle"></h3><button type="button" class="btn secondary sm" data-action="calNext" aria-label="Επόμενος μήνας">${ICON.arrowR}</button></div><div class="cal-grid" id="calGrid"></div>
+ <div class="legend"><span>Ελεύθερες θέσεις</span><span class="few">Λίγες θέσεις</span><span class="full">Πλήρες (0)</span><span class="closed">Κλειστό (—) / εκτός περιόδου</span></div></div>
+ ${err?`<p class="notice bad" style="margin-top:14px">${esc(err)}</p>`:''}
+ <div class="sel-box" style="margin-top:16px"><div>${sel?`<b>${esc(fmtDL(sel))}</b><br><span class="small" id="selFree">${free===0?'Δεν υπάρχουν διαθέσιμες θέσεις':`Διαθέσιμες θέσεις: <b>${free}</b> από ${capFor(sel)}`}</span>`:'<b>Δεν έχετε επιλέξει ημερομηνία</b><br><span class="small muted">Πατήστε μια ημέρα στο ημερολόγιο ή στη λωρίδα επάνω.</span>'}</div>
+ <div class="field"><label for="cnt">Οχήματα</label><div class="counter"><button type="button" data-action="countDec" ${f.count<=1?'disabled':''} aria-label="Λιγότερα">−</button><output id="cnt">${f.count}</output><button type="button" data-action="countInc" ${sel&&f.count>=free?'disabled':''} aria-label="Περισσότερα">+</button></div></div></div>
+ <div class="wiz-foot"><span></span><button type="button" class="btn" data-action="next">Συνέχεια ${ICON.arrowR}</button></div>`
+}
+function renderCalInto(){
+ const grid=$('#calGrid');if(!grid)return;const ym=S.ui.calMonth;const [y,m]=ym.split('-').map(Number);
+ const title=$('#calTitle');if(title)title.textContent=`${MONTHS[m-1]} ${y}`;
+ const first=`${ym}-01`;const lead=wdIndex(first);const days=new Date(y,m,0).getDate();const sel=S.ui.form?.date;const td=today();
+ let h=WD.map(w=>`<div class="cal-wd">${w}</div>`).join('');
+ for(let i=0;i<lead;i++)h+='<div class="cal-day blank"></div>';
+ for(let d=1;d<=days;d++){const iso=`${ym}-${pad(d)}`;const st=dayState(iso);const dis=st==='off'||st==='closed'||st==='full';const lab=dayLabel(iso);const short=st==='off'?'':st==='closed'?'—':st==='full'?'0':String(freeFor(iso));
+  h+=`<button type="button" class="cal-day ${st}${iso===sel?' selected':''}${iso===td?' today':''}" data-action="pickDate" data-date="${iso}" aria-label="${esc(fmtDL(iso))}${lab?' · '+esc(lab):' · μη διαθέσιμη'}" title="${esc(lab)}" ${dis?'aria-disabled="true" tabindex="-1"':''}><span class="dn">${d}</span><span class="st">${short}</span></button>`}
+ grid.innerHTML=h;
+ const prev=$('[data-action=calPrev]'),next=$('[data-action=calNext]');if(prev)prev.disabled=ym<=today().slice(0,7);if(next)next.disabled=ym>=maxDate().slice(0,7);
+}
+function refreshSlotLabels(){const f=S.ui.form;if(!f?.date)return;const el=$('#selFree');if(el){const free=freeFor(f.date);el.innerHTML=free===0?'Δεν υπάρχουν διαθέσιμες θέσεις':`Διαθέσιμες θέσεις: <b>${free}</b> από ${capFor(f.date)}`}const v=$('#vehFree');if(v)v.textContent=`Θέσεις για ${fmtD(f.date)}: ${f.vehicles.length} από ${freeFor(f.date)} διαθέσιμες`}
+function renderStep2(){
+ return `<div class="wiz-h"><h2>Στοιχεία εμπόρου</h2><p class="muted">Τα στοιχεία αποθηκεύονται στη συσκευή σας για την επόμενη δήλωση.</p></div>
+ <div class="grid2">${fieldHtml('form.trader.name','Επωνυμία εμπόρου',{required:true,autocomplete:'organization',placeholder:'π.χ. Εμπορία Ζώων Α.Ε.'})}${fieldHtml('form.trader.afm','ΑΦΜ',{required:true,inputmode:'numeric',maxlength:9,hint:'9 ψηφία'})}${fieldHtml('form.trader.email','Email',{required:true,type:'email',autocomplete:'email',hint:'Εδώ θα λάβετε την επιβεβαίωση.'})}${fieldHtml('form.trader.phone','Τηλέφωνο',{required:true,type:'tel',inputmode:'tel',autocomplete:'tel',hint:'Κινητό ή σταθερό, 10 ψηφία'})}</div>
+ <div class="wiz-foot"><button type="button" class="btn secondary" data-action="back">${ICON.arrowL} Πίσω</button><button type="button" class="btn" data-action="next">Συνέχεια ${ICON.arrowR}</button></div>`
+}
+function routeOptions(kind){return (S.settings.routes||[]).filter(r=>r.kind===kind).map(r=>({v:routeLabel(r),l:routeLabel(r)}))}
+function renderVehicle(v,i){
+ const p=`form.vehicles.${i}.`;const n=S.ui.form.vehicles.length;
+ return `<div class="veh" id="veh_${i}"><div class="veh-h"><h3>Όχημα ${i+1}</h3>${n>1?`<button type="button" class="btn ghost sm" data-action="removeVehicle" data-idx="${i}">${ICON.trash} Αφαίρεση</button>`:''}</div><div class="veh-b">
+ <div class="grid2">${fieldHtml(p+'plate','Αριθμός κυκλοφορίας',{required:true,placeholder:'π.χ. ΚΕΖ 1234',autocomplete:'off'})}${fieldHtml(p+'transporterCode','Κωδικός μεταφορέα',{required:true,autocomplete:'off'})}${fieldHtml(p+'driverName','Ονοματεπώνυμο οδηγού',{required:true,autocomplete:'off'})}${fieldHtml(p+'driverPhone','Κινητό οδηγού',{required:true,type:'tel',inputmode:'tel',autocomplete:'off'})}${fieldHtml(p+'slaughterhouseCode','Κωδικός σφαγείου',{required:true,autocomplete:'off'})}</div>
+ <div class="veh-sec">Παραλαβή ζώων</div>
+ <div class="grid2">${fieldHtml(p+'farmerName','Όνομα κτηνοτρόφου',{required:true,autocomplete:'off'})}${fieldHtml(p+'farmCode','Κωδικός εκτροφής',{required:true,autocomplete:'off'})}${fieldHtml(p+'sheepGoats','Πρόβατα / Αίγες (αριθμός)',{type:'number',inputmode:'numeric',min:0,placeholder:'0'})}${fieldHtml(p+'lambsKids','Αρνιά / Ερίφια (αριθμός)',{type:'number',inputmode:'numeric',min:0,placeholder:'0'})}</div>
+ <div class="total"><span>Σύνολο ζώων οχήματος</span><b id="tot_${i}" class="num">${vehicleTotal(v)}</b></div>
+ <div class="veh-sec">Άφιξη στο νησί · ${esc(fmtD(S.ui.form.date))}</div>
+ <div class="grid2">${fieldHtml(p+'arrRoute','Δρομολόγιο άφιξης',{type:'select',required:true,options:routeOptions('arrival')})}${fieldHtml(p+'arrTime','Ώρα άφιξης πλοίου',{type:'time',required:true})}</div>
+ <div class="veh-sec">Αναχώρηση από το νησί</div>
+ <div class="grid3">${fieldHtml(p+'depDate','Ημερομηνία',{type:'date',required:true,min:S.ui.form.date})}${fieldHtml(p+'depRoute','Δρομολόγιο αναχώρησης',{type:'select',required:true,options:routeOptions('departure')})}${fieldHtml(p+'depTime','Ώρα αναχώρησης',{type:'time',required:true})}</div>
+ </div></div>`
+}
+function renderStep3(){
+ const f=S.ui.form;f.vehicles.forEach(v=>{if(!v.depDate)v.depDate=f.date});
+ return `<div class="wiz-h"><h2>Οχήματα και ζώα</h2><p class="muted" id="vehFree">Θέσεις για ${esc(fmtD(f.date))}: ${f.vehicles.length} από ${freeFor(f.date)} διαθέσιμες</p></div>
+ ${S.ui.errors._veh?`<p class="notice bad" style="margin-bottom:14px">${esc(S.ui.errors._veh)}</p>`:''}
+ <div class="stack">${f.vehicles.map(renderVehicle).join('')}</div>
+ <div class="row" style="margin-top:16px"><button type="button" class="btn secondary" data-action="addVehicle" ${f.vehicles.length>=freeFor(f.date)?'disabled':''}>${ICON.plus} Προσθήκη οχήματος</button><span class="small muted">Τα δρομολόγια του νέου οχήματος συμπληρώνονται από το προηγούμενο.</span></div>
+ <div class="total" style="margin-top:16px"><span>Σύνολο ζώων αίτησης (${f.vehicles.length} ${f.vehicles.length===1?'όχημα':'οχήματα'})</span><b id="totAll" class="num">${reqTotals(f.vehicles).animals}</b></div>
+ <div class="wiz-foot"><button type="button" class="btn secondary" data-action="back">${ICON.arrowL} Πίσω</button><button type="button" class="btn" data-action="next">Έλεγχος ${ICON.arrowR}</button></div>`
+}
+function reviewTable(vs){return `<div class="tbl-wrap"><table><thead><tr><th>#</th><th>Όχημα / οδηγός</th><th>Σφαγείο · εκτροφή</th><th>Ζώα</th><th>Άφιξη</th><th>Αναχώρηση</th></tr></thead><tbody>${vs.map((v,i)=>`<tr><td>${i+1}</td><td><b>${esc(v.plate)}</b><br><span class="small">${esc(v.transporterCode)}</span><br><span class="small">${esc(v.driverName)} · ${esc(v.driverPhone)}</span></td><td><span class="small">Σφαγείο ${esc(v.slaughterhouseCode)}</span><br><span class="small">${esc(v.farmerName)} · ${esc(v.farmCode)}</span></td><td class="num"><b>${vehicleTotal(v)}</b><br><span class="small">${num(v.sheepGoats)} πρόβ./αίγες<br>${num(v.lambsKids)} αρνιά/ερίφια</span></td><td class="small">${esc(v.arrRoute)}<br>${esc(v.arrTime)}</td><td class="small">${esc(fmtD(v.depDate))}<br>${esc(v.depRoute)}<br>${esc(v.depTime)}</td></tr>`).join('')}</tbody></table></div>`}
+function renderStep4(){
+ const f=S.ui.form;const t=reqTotals(f.vehicles);
+ return `<div class="wiz-h"><h2>Έλεγχος και υποβολή</h2><p class="muted">Ελέγξτε τα στοιχεία. Μετά την υποβολή θα λάβετε κωδικό αίτησης.</p></div>
+ <div class="rev"><div><h3>Άφιξη</h3><dl class="kv"><dt>Ημερομηνία</dt><dd>${esc(fmtDL(f.date))}</dd><dt>Οχήματα</dt><dd>${f.vehicles.length}</dd></dl></div>
+ <div><h3>Έμπορος</h3><dl class="kv"><dt>Επωνυμία</dt><dd>${esc(f.trader.name)}</dd><dt>ΑΦΜ</dt><dd class="mono">${esc(f.trader.afm)}</dd><dt>Email</dt><dd>${esc(f.trader.email)}</dd><dt>Τηλέφωνο</dt><dd>${esc(f.trader.phone)}</dd></dl></div>
+ <div><h3>Οχήματα</h3>${reviewTable(f.vehicles)}</div>
+ <div class="total"><span>Σύνολο ζώων: πρόβατα/αίγες ${t.sheepGoats} · αρνιά/ερίφια ${t.lambsKids}</span><b class="num">${t.animals}</b></div>
+ <label class="check"><input type="checkbox" data-bind="form.consent" ${f.consent?'checked':''}><span>Δηλώνω υπεύθυνα ότι τα στοιχεία είναι ακριβή, ότι τα οχήματα θα απολυμανθούν κατά την άφιξη και πριν την αναχώρηση και ότι θα σφραγιστούν από την Κτηνιατρική Υπηρεσία της Π.Ε. Κεφαλληνίας &amp; Ιθάκης.</span></label>
+ ${S.ui.errors.consent?`<p class="err small" style="color:var(--bad);font-weight:700">${esc(S.ui.errors.consent)}</p>`:''}${S.ui.errors._submit?`<p class="notice bad">${esc(S.ui.errors._submit)}</p>`:''}</div>
+ <div class="wiz-foot"><button type="button" class="btn secondary" data-action="back" ${S.ui.busy?'disabled':''}>${ICON.arrowL} Πίσω</button><button type="button" class="btn ok" data-action="submit" ${S.ui.busy?'disabled':''}>${S.ui.busy?'<span class="spin"></span> Υποβολή…':ICON.check+' Υποβολή αίτησης'}</button></div>`
+}
+function renderSuccess(r){
+ const st=STATUS[r.status];const n=S.ui.notify;
+ let mail;
+ if(S.mode==='supabase'){mail=n===null||n===undefined?'<span class="spin dark"></span> Αποστολή αντιγράφου στο πρωτόκολλο…':n.sent?`Αντίγραφο στάλθηκε με email στο πρωτόκολλο της Π.Ε. Κεφαλληνίας &amp; Ιθάκης${n.traderSent?' και επιβεβαίωση στο email σας':''}.`:'Η αίτηση καταχωρήθηκε και θα διαβιβαστεί στο πρωτόκολλο της Π.Ε. Κεφαλληνίας &amp; Ιθάκης από την Υπηρεσία.'}
+ else mail=`Αντίγραφο διαβιβάζεται στο πρωτόκολλο της Π.Ε. Κεφαλληνίας &amp; Ιθάκης${S.settings.protocolEmail?' ('+esc(S.settings.protocolEmail)+')':''}.`;
+ return `<div class="panel-confirm"><h2>Η αίτηση υποβλήθηκε</h2><div class="sub">Κωδικός αίτησης</div><div class="code">${esc(r.code)}</div><div class="sub">${esc(fmtDL(r.arrivalDate))} · ${r.vehicles.length} ${r.vehicles.length===1?'όχημα':'οχήματα'} · ${r.totals.animals} ζώα</div></div>
+ <div class="card-body stack"><div class="row between"><span class="tag ${st.c}">${st.l}</span><span class="small muted">Υποβολή ${esc(fmtDT(r.createdAt))}</span></div>
+ <div class="notice info"><b>Τι ακολουθεί:</b> ${r.status==='approved'?'Η αίτηση εγκρίθηκε αυτόματα γιατί υπήρχαν διαθέσιμες θέσεις.':'Η Υπηρεσία θα ελέγξει την αίτηση και θα την εγκρίνει.'} ${mail} Κατά την άφιξη, το όχημα περνά πρώτα από τον σταθμό απολύμανσης.</div>
+ <p class="small muted">Κρατήστε τον κωδικό: με αυτόν και τον ΑΦΜ σας παρακολουθείτε την πορεία της αίτησης στην καρτέλα «Η αίτησή μου».</p>
+ <div class="row"><button type="button" class="btn secondary" data-action="copyCode" data-code="${esc(r.code)}">${ICON.copy} Αντιγραφή κωδικού</button><button type="button" class="btn secondary" data-action="goStatus" data-code="${esc(r.code)}" data-afm="${esc(r.trader.afm)}">Παρακολούθηση αίτησης</button><button type="button" class="btn" data-action="newRequest">${ICON.plus} Νέα δήλωση</button></div></div>`
+}
+async function submitRequest(){
+ if(S.ui.busy)return;const f=S.ui.form;
+ if(!validateStep(4)){renderNew();return}
+ for(const s of [1,2,3]){if(!validateStep(s)){S.ui.step=s;renderNew();toast('Υπάρχουν στοιχεία που χρειάζονται διόρθωση.','bad');return}}
+ S.ui.busy=true;S.ui.errors={};renderNew();
+ try{
+  const locked=await Store.lock(f.date);
+  const used=await Store.freshUsage(f.date);const cap=capFor(f.date);
+  if(!locked&&S.mode==='db'){await sleep(500)}
+  if(used+f.vehicles.length>cap){S.ui.errors._submit=`Οι θέσεις για ${fmtD(f.date)} μόλις συμπληρώθηκαν (διαθέσιμες: ${Math.max(0,cap-used)}). Επιλέξτε άλλη ημέρα ή λιγότερα οχήματα.`;S.ui.busy=false;renderNew();return}
+  const now=new Date().toISOString();const code=makeCode(f.date);
+  const vehicles=f.vehicles.map(v=>({...clone(v),plate:v.plate.trim().toUpperCase(),sheepGoats:num(v.sheepGoats),lambsKids:num(v.lambsKids),total:vehicleTotal(v),stages:{arrival:{done:false,at:'',ref:'',by:''},loading:{done:false,at:'',ref:'',by:''},departure:{done:false,at:'',ref:'',by:''}}}));
+  const auto=!!S.settings.autoApprove;
+  let req={code,createdAt:now,updatedAt:now,status:auto?'approved':'submitted',arrivalDate:f.date,trader:{name:f.trader.name.trim(),afm:f.trader.afm.trim(),email:f.trader.email.trim(),phone:f.trader.phone.trim()},vehicles,totals:reqTotals(vehicles),history:[{at:now,by:'έμπορος',action:'Υποβολή αίτησης',note:''}].concat(auto?[{at:now,by:'σύστημα',action:'Αυτόματη έγκριση',note:'Υπήρχαν διαθέσιμες θέσεις'}]:[]),adminNote:'',rejectReason:'',protocolEmail:{status:'pending',sentAt:'',by:''},source:'web',demo:false};
+  let ok;
+  if(S.mode==='supabase'){const {error}=await Store.sb.from('requests').insert(reqToRow(req));if(error){S.ui.errors._submit=sbMessage(error);S.ui.busy=false;renderNew();return}ok=true;try{const saved=await Store.lookup(code,req.trader.afm);if(saved)req=saved}catch(e){}}
+  else ok=await Store.write('requests',code,req);
+  if(!ok){S.ui.errors._submit='Η αίτηση δεν αποθηκεύτηκε. Δοκιμάστε ξανά.';S.ui.busy=false;renderNew();return}
+  try{localStorage.setItem(LS_TRADER,JSON.stringify(req.trader))}catch(e){}
+  S.ui.submitted=req;S.ui.notify=S.mode==='supabase'?null:undefined;S.ui.busy=false;S.ui.form=null;S.ui.step=1;renderNew();window.scrollTo({top:0,behavior:'smooth'});
+  if(S.mode==='supabase'){Store.notify(code).then(res=>{S.ui.notify=res;if(S.ui.submitted?.code===code)renderNew();Store.loadPublic().catch(()=>{})})}
+ }catch(e){console.error(e);S.ui.errors._submit='Απρόσμενο σφάλμα. Δοκιμάστε ξανά.';S.ui.busy=false;renderNew()}
+}
+function makeCode(date){const al='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';const a=crypto.getRandomValues(new Uint8Array(4));for(const b of a)s+=al[b%al.length];return `KEF-${date.slice(2).replace(/-/g,'')}-${s}`}
+
+/* ====================== η αίτησή μου ====================== */
+function renderStatus(){
+ const q=S.ui.statusQ;const r=S.ui.statusResult;
+ let h=`<div class="card"><div class="card-body stack"><div class="wiz-h"><h2>Παρακολούθηση αίτησης</h2><p class="muted">Δώστε τον κωδικό που λάβατε κατά την υποβολή και τον ΑΦΜ σας.</p></div>
+ <form id="statusForm" class="grid2"><div class="field"><label for="sq_code">Κωδικός αίτησης</label><input id="sq_code" type="text" data-bind="statusQ.code" value="${esc(q.code)}" placeholder="KEF-…" autocapitalize="characters" autocomplete="off"></div><div class="field"><label for="sq_afm">ΑΦΜ</label><input id="sq_afm" type="text" inputmode="numeric" maxlength="9" data-bind="statusQ.afm" value="${esc(q.afm)}"></div>
+ <div class="row end" style="grid-column:1/-1"><button type="submit" class="btn" id="lookupBtn" ${S.ui.busy?'disabled':''}>${S.ui.busy?'<span class="spin"></span>':''} Αναζήτηση</button></div></form>
+ ${S.ui.statusMsg?`<p class="notice ${S.ui.statusMsg.c}">${esc(S.ui.statusMsg.t)}</p>`:''}</div></div>`;
+ if(r){const st=STATUS[r.status];const cancellable=['submitted','approved'].includes(r.status)&&r.arrivalDate>=today();
+  h+=`<div class="card" style="margin-top:16px"><div class="card-body stack"><div class="row between"><div><span class="tiny muted">Αίτηση</span><h2 style="font-size:24px">${esc(r.code)}</h2></div><span class="tag ${st.c}">${st.l}</span></div>
+  <dl class="kv"><dt>Άφιξη στο νησί</dt><dd>${esc(fmtDL(r.arrivalDate))}</dd><dt>Έμπορος</dt><dd>${esc(r.trader.name)} · ΑΦΜ ${esc(r.trader.afm)}</dd><dt>Οχήματα / ζώα</dt><dd>${r.vehicles.length} / ${r.totals?.animals||0}</dd><dt>Υποβλήθηκε</dt><dd>${esc(fmtDT(r.createdAt))}</dd>${r.rejectReason?`<dt>Αιτιολογία</dt><dd>${esc(r.rejectReason)}</dd>`:''}${r.adminNote?`<dt>Σημείωση Υπηρεσίας</dt><dd>${esc(r.adminNote)}</dd>`:''}</dl>
+  <div class="stack">${r.vehicles.map((v,i)=>`<div class="vcard"><div class="vcard-h"><b>Όχημα ${i+1} · ${esc(v.plate)}</b><span class="small muted">${esc(v.driverName)} · ${esc(v.driverPhone)}</span></div><dl class="kv"><dt>Άφιξη</dt><dd>${esc(v.arrRoute)} · ${esc(v.arrTime)}</dd><dt>Αναχώρηση</dt><dd>${esc(fmtD(v.depDate))} · ${esc(v.depRoute)} · ${esc(v.depTime)}</dd><dt>Ζώα</dt><dd>${vehicleTotal(v)} (${num(v.sheepGoats)} πρόβατα/αίγες, ${num(v.lambsKids)} αρνιά/ερίφια)</dd></dl><div class="stages">${STAGES.map(s=>{const g=v.stages?.[s.k]||{};return `<div class="stage ${g.done?'done':''}"><span class="m">${g.done?ICON.check:''}</span><span>${s.l}${g.done?`<small>${esc(fmtDT(g.at))}${g.ref?' · '+esc(s.s)+' '+esc(g.ref):''}</small>`:'<small>Εκκρεμεί</small>'}</span></div>`}).join('')}</div></div>`).join('')}</div>
+  ${cancellable?`<div class="row end"><button type="button" class="btn danger" data-action="cancelOwn" data-code="${esc(r.code)}" data-afm="${esc(r.trader.afm)}">Ακύρωση αίτησης</button></div>`:''}</div></div>`}
+ $('#statusWrap').innerHTML=h;
+}
+async function lookupStatus(silent){
+ const code=(S.ui.statusQ.code||'').trim().toUpperCase().replace(/\s+/g,'');const afm=(S.ui.statusQ.afm||'').trim();
+ S.ui.statusQ.code=code;
+ if(S.mode==='supabase'){if(!code||!afm){S.ui.statusResult=null;S.ui.statusMsg=silent?null:{c:'warn',t:'Συμπληρώστε κωδικό και ΑΦΜ.'};renderStatus();return}
+  S.ui.busy=true;renderStatus();try{const r=await Store.lookup(code,afm);S.ui.statusResult=r;S.ui.statusMsg=r?null:{c:'warn',t:'Δεν βρέθηκε αίτηση με αυτόν τον κωδικό και ΑΦΜ.'}}catch(e){S.ui.statusResult=null;S.ui.statusMsg={c:'bad',t:sbMessage(e)}}S.ui.busy=false;renderStatus();return}
+ const r=S.requests[code];
+ if(r&&r.trader?.afm===afm){S.ui.statusResult=r;S.ui.statusMsg=null}
+ else{S.ui.statusResult=null;S.ui.statusMsg=silent?null:{c:'warn',t:!S.loaded.requests?'Η βάση δεδομένων δεν έχει φορτώσει ακόμη. Δοκιμάστε ξανά σε λίγο.':'Δεν βρέθηκε αίτηση με αυτόν τον κωδικό και ΑΦΜ.'}}
+ renderStatus();
+}

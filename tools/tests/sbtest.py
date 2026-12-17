@@ -1,0 +1,110 @@
+import asyncio, json, datetime, shutil, os
+from playwright.async_api import async_playwright
+# serve the real site folder (with config.js) from file://; the mock defines window.supabase before scripts run
+URL = 'file:///home/claude/site/index.html'
+errors = []
+def valid_afm():
+    for n in range(100000000, 100001000):
+        a = str(n); s = sum(int(a[i]) * (2 ** (8 - i)) for i in range(8))
+        if (s % 11) % 10 == int(a[8]): return a
+async def main():
+    afm = valid_afm()
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        ctx = await b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, locale='el-GR')
+        await ctx.add_init_script(path='/home/claude/test/sbmock.js')
+        page = await ctx.new_page()
+        page.on('console', lambda m: errors.append(f'{m.type}: {m.text}') if m.type == 'error' and 'ERR_TUNNEL' not in m.text else None)
+        page.on('pageerror', lambda e: errors.append(f'pageerror: {e}'))
+        await page.goto(URL); await page.wait_for_timeout(900)
+        print('mode banner hidden:', await page.locator('#modeBanner').is_hidden())
+        await page.screenshot(path='/home/claude/test/s1-home.png', full_page=True)
+        d2 = (datetime.date.today() + datetime.timedelta(days=2)).isoformat()
+        lab = await page.locator(f'.chip[data-date="{d2}"] .f').inner_text(); print('chip', lab); assert '6 θέσεις' in lab
+        await page.click(f'.chip[data-date="{d2}"]'); await page.click('[data-action=countInc]'); await page.click('[data-action=next]'); await page.wait_for_timeout(200)
+        await page.fill('#f_form_trader_name', 'Έμπορος Δοκιμής'); await page.fill('#f_form_trader_afm', afm); await page.fill('#f_form_trader_email', 'a@b.gr'); await page.fill('#f_form_trader_phone', '6971234567')
+        await page.click('[data-action=next]'); await page.wait_for_timeout(200)
+        for i in range(2):
+            for k, v in {'plate': f'ΚΕΖ 100{i}', 'transporterCode': 'T1', 'driverName': 'Οδηγός', 'driverPhone': '6981234567', 'slaughterhouseCode': 'S1', 'farmerName': 'Κτην.', 'farmCode': 'EL1', 'sheepGoats': '10', 'lambsKids': '5', 'arrTime': '08:00', 'depDate': d2, 'depTime': '18:00'}.items():
+                await page.fill(f'#f_form_vehicles_{i}_{k}', v)
+            await page.select_option(f'#f_form_vehicles_{i}_arrRoute', index=1); await page.select_option(f'#f_form_vehicles_{i}_depRoute', index=1)
+        await page.screenshot(path='/home/claude/test/s2-step3.png', full_page=True)
+        await page.click('[data-action=next]'); await page.wait_for_timeout(200)
+        await page.check('input[data-bind="form.consent"]'); await page.click('[data-action=submit]'); await page.wait_for_timeout(1200)
+        assert await page.locator('.panel-confirm').count() == 1, 'no confirm panel'
+        code = await page.locator('.panel-confirm .code').inner_text(); print('CODE', code)
+        txt = await page.evaluate("()=>document.querySelector('#wizard').textContent"); assert 'Υποβλήθηκε' in txt
+        print('notify calls:', await page.evaluate('()=>window.__fnCalls'))
+        await page.screenshot(path='/home/claude/test/s3-success.png', full_page=True)
+        # server-side state
+        row = await page.evaluate('()=>window.__DB.requests[0]'); print('server row status', row['status'], 'totals', row['totals'], 'stages reset', row['vehicles'][0]['stages']['arrival'])
+        # status lookup via rpc
+        await page.click('[data-action=goStatus]'); await page.wait_for_timeout(500)
+        assert await page.locator('.vcard').count() == 2, 'status lookup failed'
+        await page.screenshot(path='/home/claude/test/s4-status.png', full_page=True)
+        # wrong afm
+        await page.fill('#sq_afm', '100000004'); await page.click('#lookupBtn'); await page.wait_for_timeout(300)
+        assert await page.locator('.vcard').count() == 0; print('wrong afm → not found OK')
+        await page.fill('#sq_afm', afm); await page.click('#lookupBtn'); await page.wait_for_timeout(300)
+        # capacity now 4 free
+        await page.click('[data-action=nav][data-view=new]'); await page.wait_for_timeout(300)
+        lab = await page.locator(f'.chip[data-date="{d2}"] .f').inner_text(); print('chip after', lab); assert '4 θέσεις' in lab
+        # admin login (email)
+        await page.click('[data-action=nav][data-view=admin]'); await page.wait_for_timeout(200)
+        assert 'Email' in await page.locator('label[for=li_u]').inner_text()
+        await page.fill('#li_u', 'aagelaris@aspen.gr'); await page.fill('#li_p', 'wrong'); await page.click('#loginBtn'); await page.wait_for_timeout(400)
+        assert await page.locator('.notice.bad').count() == 1; print('wrong password rejected OK')
+        await page.fill('#li_p', 'test-password-1'); await page.click('#loginBtn'); await page.wait_for_timeout(800)
+        assert await page.locator('.rail').count() == 1, 'login failed'
+        await page.screenshot(path='/home/claude/test/s5-overview.png', full_page=True)
+        await page.click('[data-action=adminTab][data-tab=requests]'); await page.wait_for_timeout(300)
+        assert await page.locator('.req').count() == 1
+        await page.click('.req'); await page.wait_for_timeout(300)
+        assert await page.locator('[data-action=sendMail]').count() == 1
+        await page.click('[data-action=approve]'); await page.wait_for_timeout(500)
+        pill = await page.evaluate("()=>document.querySelector('.sheet .tag').textContent"); print('after approve:', pill); assert 'Εγκρίθηκε' in pill
+        await page.click('.sheet [data-action=stage][data-idx="0"][data-stage="arrival"]'); await page.wait_for_timeout(300)
+        await page.fill('#st_ref', 'Β-2001'); await page.click('[data-action=stageSave]'); await page.wait_for_timeout(500)
+        assert await page.locator('.sheet .stg.done').count() == 1
+        await page.click('[data-action=sendMail]'); await page.wait_for_timeout(600)
+        t = await page.locator('#toast').inner_text(); print('sendMail toast:', t)
+        await page.screenshot(path='/home/claude/test/s6-modal.png', full_page=True)
+        await page.click('[data-action=closeModal]'); await page.wait_for_timeout(200)
+        # capacity: set day d2 closed
+        await page.click('[data-action=adminTab][data-tab=capacity]'); await page.wait_for_timeout(300)
+        btn = page.locator(f'[data-action=editDay][data-date="{d2}"]')
+        if await btn.count() == 0: await page.click('[data-action=acalNext]'); await page.wait_for_timeout(200)
+        await page.click(f'[data-action=editDay][data-date="{d2}"]'); await page.wait_for_timeout(300)
+        await page.fill('#de_cap', '9'); await page.click('[data-action=daySave]'); await page.wait_for_timeout(600)
+        cell = await page.locator(f'[data-action=editDay][data-date="{d2}"] .st').inner_text(); print('cap cell', cell); assert '/9' in cell
+        # settings + admin add via function
+        await page.click('[data-action=adminTab][data-tab=settings]'); await page.wait_for_timeout(300)
+        await page.fill('#f_admin_settingsDraft_protocolEmail', 'protokollo@example.gr'); await page.click('[data-action=saveSettings]'); await page.wait_for_timeout(500)
+        srv = await page.evaluate('()=>window.__DB.settings[0].data.protocolEmail'); print('settings saved server-side:', srv); assert srv == 'protokollo@example.gr'
+        await page.fill('#ad_u', 'new@aspen.gr'); await page.fill('#ad_n', 'Νέος Διαχειριστής'); await page.fill('#ad_p', 'pass12345'); await page.click('[data-action=adminAdd]'); await page.wait_for_timeout(700)
+        n_adm = await page.locator('.set-sec .route').count(); print('routes+admins rows', n_adm)
+        assert await page.evaluate('()=>window.__DB.admin_profiles.length') == 2
+        await page.screenshot(path='/home/claude/test/s7-settings.png', full_page=True)
+        # demo data in supabase mode (admin insert)
+        await page.click('[data-action=demoAdd]'); await page.wait_for_timeout(2500)
+        print('requests server-side:', await page.evaluate('()=>window.__DB.requests.length'))
+        # csv export via <a download>
+        await page.click('[data-action=adminTab][data-tab=requests]'); await page.wait_for_timeout(300)
+        async with page.expect_download() as dl:
+            await page.click('[data-action=exportCsv]')
+        d = await dl.value; txt = open(await d.path(), encoding='utf-8-sig').read(); print('csv lines', len(txt.splitlines()))
+        # logout → login screen
+        await page.click('[data-action=logout]'); await page.wait_for_timeout(300)
+        assert await page.locator('#loginForm').count() == 1
+        # desktop shots
+        ctx2 = await b.new_context(viewport={'width': 1280, 'height': 900}, locale='el-GR'); await ctx2.add_init_script(path='/home/claude/test/sbmock.js')
+        p2 = await ctx2.new_page(); p2.on('pageerror', lambda e: errors.append('pageerror2: ' + str(e)))
+        await p2.goto(URL); await p2.wait_for_timeout(800); await p2.screenshot(path='/home/claude/test/s8-desk-home.png', full_page=True)
+        await p2.click('[data-action=nav][data-view=admin]'); await p2.fill('#li_u', 'aagelaris@aspen.gr'); await p2.fill('#li_p', 'test-password-1'); await p2.click('#loginBtn'); await p2.wait_for_timeout(800)
+        await p2.click('[data-action=adminTab][data-tab=settings]'); await p2.wait_for_timeout(200); await p2.click('[data-action=demoAdd]'); await p2.wait_for_timeout(2500)
+        await p2.click('[data-action=adminTab][data-tab=overview]'); await p2.wait_for_timeout(400); await p2.screenshot(path='/home/claude/test/s9-desk-overview.png', full_page=True)
+        await p2.click('[data-action=adminTab][data-tab=requests]'); await p2.wait_for_timeout(300); await p2.screenshot(path='/home/claude/test/s10-desk-requests.png', full_page=True)
+        await p2.click('[data-action=adminTab][data-tab=capacity]'); await p2.wait_for_timeout(300); await p2.screenshot(path='/home/claude/test/s11-desk-capacity.png', full_page=True)
+        await b.close()
+    print('ERRORS:', json.dumps(errors, ensure_ascii=False) if errors else 'none')
+asyncio.run(main())

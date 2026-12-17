@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Δήλωση οχημάτων ζώων Κεφαλονιάς</title>
+<meta name="claude:search" content="Ηλεκτρονική υπηρεσία δήλωσης άφιξης οχημάτων μεταφοράς ζώντων ζώων στην Κεφαλονιά και την Ιθάκη. Οι έμποροι ζώων επιλέγουν ημερομηνία με διαθέσιμες θέσεις, δηλώνουν τα στοιχεία τους, τα οχήματα, τους οδηγούς, το σφαγείο, την εκτροφή παραλαβής και τον αριθμό ζώων, και υποβάλλουν αίτηση. Οι διαχειριστές ορίζουν πόσα οχήματα δέχεται το νησί ανά ημέρα, εγκρίνουν αιτήσεις και παρακολουθούν απολύμανση άφιξης, φόρτωση και σφράγιση. Σύστημα κρατήσεων, booking, ημερολόγιο διαθεσιμότητας, σταθμοί απολύμανσης, ύφος gov.gr.">
+<meta name="description" content="Δήλωση άφιξης οχημάτων μεταφοράς ζώντων ζώων – Π.Ε. Κεφαλληνίας & Ιθάκης, Περιφέρεια Ιονίων Νήσων.">
+<meta name="theme-color" content="#003375">
+<link rel="icon" type="image/png" href="__FAVICON__">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Ύφος gov.gr: μπλε κεφαλίδα #003375 με γαλάζια διαχωριστική γραμμή, λευκό περιεχόμενο, επίπεδες φόρμες με έντονα περιγράμματα, Roboto */
+  --primary:#003375;--primary-dark:#00224f;--brand:#1f59a7;--sky:#90c0e8;--sky-soft:#e9f2fb;--sun:#f6d700;
+  --text:#0b0c0c;--muted:#505a5f;--border:#b1b4b6;--line:#d9dde0;--bg:#ffffff;--panel:#f3f4f5;--focus:#f6d700;
+  --ok:#00703c;--ok-soft:#e3f1e8;--warn:#8a5a00;--warn-soft:#fff3d6;--bad:#d4351c;--bad-soft:#fbe9e6;--info:#1f59a7;--info-soft:#e9f2fb;
+  --font:"Roboto",Arial,"Helvetica Neue",sans-serif;--radius:4px;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%}
+h1,h2,h3,h4{margin:0;text-wrap:balance;line-height:1.2;font-weight:700;color:var(--primary)}
+p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{width:100%;max-width:860px;margin:0 auto;padding:0 16px}
+.wrap.wide{max-width:1200px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--sun);color:var(--text);padding:8px 12px;font-weight:700;z-index:100}
+.skip:focus{left:8px}
+.card{background:#fff;border:1px solid var(--border);border-radius:var(--radius)}
+.card-body{padding:22px}
+@media (max-width:480px){.card-body{padding:16px}}
+.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 18px;border:2px solid transparent;border-radius:var(--radius);background:var(--primary);color:#fff;font-weight:700;font-size:16px;line-height:1.2;box-shadow:0 2px 0 var(--primary-dark);cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:hover{background:var(--primary-dark)}
+.btn:active{top:2px;box-shadow:none}
+.btn.secondary{background:var(--panel);color:var(--text);box-shadow:0 2px 0 #929191}
+.btn.secondary:hover{background:#dbdddf}
+.btn.ok{background:var(--ok);box-shadow:0 2px 0 #004a28}
+.btn.ok:hover{background:#005a30}
+.btn.danger{background:var(--bad);box-shadow:0 2px 0 #8f2416}
+.btn.danger:hover{background:#aa2a16}
+.btn.ghost{background:transparent;color:var(--brand);box-shadow:none;text-decoration:underline;text-underline-offset:3px;padding-left:8px;padding-right:8px}
+.btn.ghost:hover{color:var(--primary);background:var(--sky-soft)}
+.btn.ghost:active{top:0}
+.btn.sm{min-height:36px;padding:5px 12px;font-size:14px}
+.btn.block{width:100%}
+.btn[disabled]{opacity:.5;cursor:not-allowed;top:0}
+.btn svg{width:18px;height:18px;flex:none}
+.btn:focus-visible,.tab:focus-visible,.cal-day:focus-visible,.chip:focus-visible,.linkish:focus-visible,.rail button:focus-visible,.fchip:focus-visible,.stg:focus-visible,.req:focus-visible,.x:focus-visible{outline:3px solid var(--focus);outline-offset:0;box-shadow:0 0 0 5px var(--text)}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--focus);outline-offset:0;box-shadow:inset 0 0 0 2px var(--text)}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label{font-weight:700;color:var(--text)}
+.field .hint{font-size:14px;color:var(--muted)}
+.field .err{font-size:15px;color:var(--bad);font-weight:700}
+.field.invalid{border-left:5px solid var(--bad);padding-left:12px}
+.field.invalid input,.field.invalid select,.field.invalid textarea{border-color:var(--bad)}
+input[type=text],input[type=email],input[type=tel],input[type=number],input[type=date],input[type=time],input[type=password],input[type=search],select,textarea{width:100%;min-height:46px;padding:8px 12px;border:2px solid var(--text);border-radius:0;background:#fff;font-size:16px}
+textarea{min-height:96px;resize:vertical}
+select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%230b0c0c' stroke-width='2' d='M3 6l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:38px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 20px}
+@media (max-width:600px){.grid2,.grid3{grid-template-columns:1fr}}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.row.between{justify-content:space-between}
+.row.end{justify-content:flex-end}
+.stack{display:flex;flex-direction:column;gap:16px}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+.tiny{font-size:13px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.num{font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:3px 8px;border-radius:2px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;line-height:1.3;white-space:nowrap}
+.tag.info{background:#d2e2f1;color:#144e81}
+.tag.ok{background:#cce2d8;color:#005a30}
+.tag.warn{background:#fcf0d2;color:#6e4a00}
+.tag.bad{background:#f6d7d2;color:#942514}
+.tag.muted{background:#e5e7e9;color:#383f43}
+.tag.done{background:#dbe7f5;color:#003375}
+.tag.gold{background:#fff1b8;color:#5b4a00}
+.notice{border-left:6px solid;padding:12px 16px;font-size:15px;background:var(--panel)}
+.notice.info{border-color:var(--brand)}
+.notice.warn{border-color:#f0b323;background:#fff8e6}
+.notice.ok{border-color:var(--ok);background:#eef7f1}
+.notice.bad{border-color:var(--bad);background:#fdf1ef}
+.kv{display:grid;grid-template-columns:minmax(130px,36%) 1fr;gap:8px 16px;font-size:15px;margin:0}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;font-weight:500;overflow-wrap:anywhere}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.spin{width:18px;height:18px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
+.spin.dark{border-color:rgba(0,51,117,.2);border-top-color:var(--primary)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty{padding:26px 16px;text-align:center;color:var(--muted);border:1px dashed var(--border);font-size:15px}
+.linkish{background:none;border:0;padding:0;color:var(--brand);font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.divider{height:1px;background:var(--line)}
+/* ---------- κεφαλίδα gov.gr ---------- */
+.gov-header{background:var(--primary);color:#fff;border-bottom:5px solid var(--sky)}
+.hdr{display:flex;align-items:center;gap:18px;min-height:84px;padding-top:10px;padding-bottom:10px}
+.logo{display:flex;align-items:center;background:#fff;border-radius:4px;padding:6px 12px;height:66px;flex:none}
+.logo img{height:100%;width:auto;display:block}
+.logo .logo-mark{display:none}
+.hdr-text{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.hdr-org{display:none;font-weight:700;font-size:14px;letter-spacing:.02em;text-transform:uppercase}
+.hdr-unit{display:flex;flex-direction:column;gap:2px}
+.hdr-unit b{font-size:17px;letter-spacing:.01em}
+.hdr-unit span{font-size:13px;opacity:.9}
+@media (max-width:640px){.hdr{min-height:66px;gap:12px}.logo{height:52px;padding:4px 6px}.logo .logo-full{display:none}.logo .logo-mark{display:block}.hdr-org{display:block}.hdr-unit b{font-size:13px;font-weight:500}.hdr-unit span{display:none}}
+.service-nav{background:#fff;border-bottom:1px solid var(--border)}
+.service-nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;min-height:54px}
+.service-name{font-weight:700;color:var(--primary);font-size:17px;padding:10px 0}
+.tabs{display:flex;gap:4px;overflow-x:auto;max-width:100%}
+.tab{min-height:50px;padding:12px 14px 9px;border:0;border-bottom:4px solid transparent;background:transparent;color:var(--brand);font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:8px;font-size:15px;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
+.tab svg{width:18px;height:18px}
+.tab.active{color:var(--text);border-bottom-color:var(--primary);text-decoration:none}
+.tab:hover{color:var(--primary)}
+@media (max-width:640px){.service-nav .wrap{padding:0}.service-name{display:none}.tabs{width:100%;justify-content:space-between;padding:0 8px}.tab{flex:1;justify-content:center;padding:10px 6px 7px;font-size:14px}}
+.mode{background:#fff8e6;color:#5b4a00;font-size:14px;padding:8px 16px;text-align:center;border-bottom:1px solid #f0d58c}
+.mode.sync{background:var(--sky-soft);color:var(--primary);border-color:#bcd8f0}
+main{padding:26px 0 56px}
+footer{background:var(--primary);color:#fff;border-top:6px solid var(--sky);padding:24px 0 36px;font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:8px 32px;justify-content:space-between}
+footer b{display:block;font-size:15px}
+/* ---------- νέα δήλωση ---------- */
+.hero{display:grid;gap:12px;margin-bottom:22px}
+.hero[hidden]{display:none}
+.caption{font-size:15px;font-weight:700;color:var(--muted)}
+.hero h1{font-size:clamp(26px,4.4vw,36px)}
+.lead{font-size:18px;color:var(--text);max-width:66ch}
+.steps3{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.steps3 li{border-top:4px solid var(--sky);padding:10px 2px 0;display:flex;gap:10px;align-items:flex-start;font-size:14px}
+.steps3 .n{flex:none;width:30px;height:30px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+.steps3 b{display:block;color:var(--text);font-size:15px}
+@media (max-width:640px){.steps3{grid-template-columns:1fr;gap:8px}.steps3 li{border-top:0;border-left:4px solid var(--sky);padding:2px 0 2px 10px}.steps3 .desc{display:none}}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 12px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.chip{flex:none;scroll-snap-align:start;min-width:86px;padding:8px 10px;border:2px solid var(--border);border-radius:var(--radius);background:#fff;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:1px;line-height:1.25}
+.chip .d{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase}
+.chip .dd{font-weight:700;font-size:17px;color:var(--text)}
+.chip .f{font-size:12px;font-weight:700}
+.chip.free .f{color:var(--ok)}.chip.few .f{color:var(--warn)}.chip.full .f{color:var(--bad)}.chip.closed .f,.chip.off .f{color:var(--muted)}
+.chip.closed,.chip.off,.chip.full{background:var(--panel);cursor:not-allowed}
+.chip.selected{border-color:var(--primary);background:var(--sky-soft)}
+.wiz-prog{padding:18px 22px 0}
+.wiz-prog .cap{font-size:14px;color:var(--muted);font-weight:700;margin-bottom:6px}
+.wiz-prog .bar{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.wiz-prog .bar i{height:6px;background:var(--line);display:block}
+.wiz-prog .bar i.on{background:var(--primary)}
+.wiz-prog .bar i.done{background:var(--sky)}
+@media (max-width:480px){.wiz-prog{padding:14px 16px 0}}
+.wiz-h{display:flex;flex-direction:column;gap:4px;margin-bottom:18px}
+.wiz-h h2{font-size:24px}
+.wiz-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}
+.cal{display:grid;gap:10px}
+.cal-nav{display:flex;align-items:center;justify-content:space-between}
+.cal-nav h3{font-size:18px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal-wd{font-size:12px;font-weight:700;color:var(--muted);text-align:center;padding:4px 0;text-transform:uppercase}
+.cal-day{min-height:56px;border:1px solid var(--border);border-radius:2px;background:#fff;padding:6px 6px 4px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;cursor:pointer;text-align:left;line-height:1.2;font-size:13px;position:relative}
+.cal-day .dn{font-weight:700;font-size:15px;color:var(--text)}
+.cal-day .st{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.cal-day.free .st{color:var(--ok)}.cal-day.few .st{color:var(--warn)}.cal-day.full .st{color:var(--bad)}.cal-day.closed .st{color:var(--muted)}
+.cal-day.off,.cal-day.closed,.cal-day.full{background:var(--panel);cursor:not-allowed}
+.cal-day.off .dn{color:#aeb4b8}
+.cal-day.full .dn,.cal-day.closed .dn{color:var(--muted)}
+.cal-day.selected{background:var(--primary);border-color:var(--primary)}
+.cal-day.selected .dn,.cal-day.selected .st{color:#fff}
+.cal-day.today .dn{text-decoration:underline;text-decoration-color:var(--sun);text-decoration-thickness:3px;text-underline-offset:3px}
+.cal-day.blank{border-color:transparent;background:transparent;cursor:default}
+.cal-day.adm{cursor:pointer;background:#fff}
+.cal-day.adm.closed{background:repeating-linear-gradient(135deg,#f3f4f5 0 6px,#e8eaec 6px 12px)}
+.cal-day .bar{width:100%;height:4px;background:var(--line);margin-top:auto;overflow:hidden}
+.cal-day .bar i{display:block;height:100%;background:var(--brand)}
+.cal-day .bar i.w{background:#f0b323}.cal-day .bar i.b{background:var(--bad)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--muted)}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px;background:var(--ok)}
+.legend .few::before{background:#f0b323}.legend .full::before{background:var(--bad)}.legend .closed::before{background:#c3c9cd}
+.sel-box{background:var(--sky-soft);border-left:6px solid var(--brand);padding:14px 16px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+.sel-box b{color:var(--primary)}
+.counter{display:inline-flex;align-items:center;border:2px solid var(--text);background:#fff}
+.counter button{width:46px;height:44px;border:0;background:var(--panel);font-size:22px;cursor:pointer;color:var(--primary);font-weight:700}
+.counter button:disabled{opacity:.4;cursor:not-allowed}
+.counter output{min-width:56px;text-align:center;font-weight:700;font-size:20px}
+.veh{border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.veh-h{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--border)}
+.veh-h h3{font-size:17px}
+.veh-b{padding:18px 16px;display:grid;gap:16px}
+.veh-sec{font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--brand);margin-top:2px}
+.total{display:flex;align-items:center;justify-content:space-between;background:#fff8d6;border-left:6px solid var(--sun);padding:10px 14px;font-weight:700;color:var(--text)}
+.total b{font-size:20px}
+.rev{display:grid;gap:16px}
+.rev h3{font-size:13px;color:var(--brand);text-transform:uppercase;letter-spacing:.05em}
+.rev table{width:100%;border-collapse:collapse;font-size:14px}
+.rev th,.rev td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+.rev th{color:var(--muted);font-weight:700;font-size:13px}
+.tbl-wrap{overflow-x:auto}
+.check{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:2px solid var(--border);background:#fff;font-size:15px;cursor:pointer}
+.check input{width:24px;height:24px;margin-top:0;flex:none}
+.panel-confirm{background:var(--ok);color:#fff;padding:28px 24px;text-align:center;display:grid;gap:8px;justify-items:center}
+.panel-confirm h2{color:#fff;font-size:28px}
+.panel-confirm .code{font-size:clamp(24px,7vw,34px);font-weight:700;letter-spacing:.04em;white-space:nowrap}
+.panel-confirm .sub{font-size:15px;opacity:.95}
+</style>
+
+<a class="skip" href="#main">Μετάβαση στο περιεχόμενο</a>
+<header class="gov-header">
+  <div class="wrap wide hdr">
+    <a class="logo" href="#" data-action="nav" data-view="new" aria-label="Περιφέρεια Ιονίων Νήσων – αρχική"><img class="logo-full" src="__LOGO_FULL__" alt="Περιφέρεια Ιονίων Νήσων"><img class="logo-mark" src="__LOGO_MARK__" alt="Περιφέρεια Ιονίων Νήσων"></a>
+    <div class="hdr-text"><span class="hdr-org">Περιφέρεια Ιονίων Νήσων</span><span class="hdr-unit" id="brandUnit"><b>Π.Ε. Κεφαλληνίας &amp; Ιθάκης</b><span>Δ/νση Αγροτικής Οικονομίας &amp; Κτηνιατρικής</span></span></div>
+  </div>
+</header>
+<div class="service-nav"><div class="wrap wide">
+  <span class="service-name">Δήλωση άφιξης οχημάτων μεταφοράς ζώων</span>
+  <nav class="tabs" id="mainNav" aria-label="Κύριο μενού">
+    <button class="tab active" data-action="nav" data-view="new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Νέα δήλωση</button>
+    <button class="tab" data-action="nav" data-view="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Η αίτησή μου</button>
+    <button class="tab" data-action="nav" data-view="admin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Διαχείριση</button>
+  </nav>
+</div></div>
+<div class="mode" id="modeBanner" hidden></div>
+
+<main id="main">
+<section id="view-new">
+  <div class="wrap">
+    <div class="hero">
+      <p class="caption">Περιφέρεια Ιονίων Νήσων · Π.Ε. Κεφαλληνίας &amp; Ιθάκης · Σταθμοί απολύμανσης οχημάτων</p>
+      <h1>Δήλωση άφιξης οχήματος μεταφοράς ζώντων ζώων</h1>
+      <p class="lead">Οι επαγγελματίες έμποροι ζώων δηλώνουν την ημέρα που θα φέρουν όχημα στην Κεφαλονιά ή την Ιθάκη, τα δρομολόγια άφιξης και αναχώρησης και τα ζώα που θα παραλάβουν, ώστε απολύμανση, φόρτωση και σφράγιση να προγραμματίζονται χωρίς αναμονή.</p>
+      <ol class="steps3">
+        <li><span class="n">1</span><span><b>Άφιξη στο νησί</b><span class="desc">Απολύμανση του οχήματος στον σταθμό και έκδοση βεβαίωσης.</span></span></li>
+        <li><span class="n">2</span><span><b>Φόρτωση ζώων</b><span class="desc">Παραλαβή από την εκτροφή με τον δηλωμένο κωδικό.</span></span></li>
+        <li><span class="n">3</span><span><b>Αναχώρηση</b><span class="desc">Δεύτερη απολύμανση και σφράγιση από την Κτηνιατρική Υπηρεσία.</span></span></li>
+      </ol>
+    </div>
+    <div id="availStrip" class="strip" aria-label="Διαθεσιμότητα επόμενων ημερών"></div>
+    <div class="card" id="wizard"></div>
+  </div>
+</section>
+
+<style>
+.stages{display:grid;gap:8px}
+.stage{display:grid;grid-template-columns:28px 1fr;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--border);font-size:14px;background:#fff}
+.stage .m{width:26px;height:26px;border-radius:50%;border:2px solid var(--border);display:flex;align-items:center;justify-content:center;color:#fff}
+.stage .m svg{width:16px;height:16px}
+.stage.done .m{background:var(--ok);border-color:var(--ok)}
+.stage.done{background:var(--ok-soft);border-color:#b7d9c6}
+.stage small{display:block;color:var(--muted)}
+.vcard{border:1px solid var(--border);padding:14px 16px;display:grid;gap:10px;background:#fff}
+.vcard-h{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.vcard-h b{font-size:16px;color:var(--primary)}
+.vcard .kv{font-size:14px}
+</style>
+<section id="view-status" hidden><div class="wrap" id="statusWrap"></div></section>
+
+<style>
+.admin{display:grid;grid-template-columns:230px minmax(0,1fr);gap:22px;align-items:start}
+.rail{position:sticky;top:12px;display:grid;gap:2px;background:#fff;border:1px solid var(--border);padding:8px}
+.rail button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 12px;border:0;border-left:4px solid transparent;background:transparent;text-align:left;font-weight:700;color:var(--brand);cursor:pointer;font-size:15px;text-decoration:underline;text-underline-offset:3px}
+.rail button svg{width:18px;height:18px;flex:none}
+.rail button.active{background:var(--sky-soft);color:var(--text);border-left-color:var(--primary);text-decoration:none}
+.rail button:hover:not(.active){background:var(--panel)}
+.rail .who{padding:10px 12px 8px;font-size:13px;color:var(--muted);border-bottom:1px solid var(--line);margin-bottom:4px}
+.rail .who b{display:block;color:var(--text);font-size:14px;overflow-wrap:anywhere}
+@media (max-width:880px){.admin{grid-template-columns:1fr}.rail{position:static;display:flex;overflow-x:auto;gap:2px;padding:6px}.rail .who{display:none}.rail button{width:auto;white-space:nowrap;flex:none;border-left:0;border-bottom:4px solid transparent}.rail button.active{border-bottom-color:var(--primary)}}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:880px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tile{background:#fff;border:1px solid var(--border);border-top:5px solid var(--sky);padding:14px 16px;display:grid;gap:2px}
+.tile .l{font-size:13px;color:var(--muted);font-weight:700}
+.tile .v{font-size:32px;font-weight:700;color:var(--primary);line-height:1.1}
+.tile .s{font-size:13px;color:var(--muted)}
+.tile.accent{border-top-color:var(--primary);background:var(--sky-soft)}
+.sec-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0 10px}
+.sec-h h2{font-size:22px}
+.sec-h h3{font-size:17px}
+.list{display:grid;gap:8px}
+.req{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;background:#fff;border:1px solid var(--border);cursor:pointer;text-align:left;width:100%}
+.req:hover{border-color:var(--primary);background:var(--sky-soft)}
+.req .date{display:grid;justify-items:center;min-width:52px;padding:6px 4px;background:var(--panel);line-height:1.1}
+.req .date b{font-size:20px;color:var(--primary)}
+.req .date span{font-size:11px;font-weight:700;text-transform:uppercase;color:var(--muted)}
+.req .main{display:grid;gap:3px;min-width:0}
+.req .main b{font-size:15px;overflow-wrap:anywhere}
+.req .main span{font-size:13px;color:var(--muted)}
+.req .side{display:grid;gap:6px;justify-items:end}
+.vline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 14px;background:#fff;border:1px solid var(--border)}
+.vline .t{display:grid;gap:2px;min-width:0;font-size:14px}
+.vline .t b{font-size:15px}
+.vline .t span{color:var(--muted);font-size:13px}
+.stgs{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.stg{min-height:34px;padding:4px 10px;border:2px solid var(--border);background:#fff;font-size:12px;font-weight:700;cursor:pointer;color:var(--muted);display:inline-flex;align-items:center;gap:5px}
+.stg.done{background:var(--ok-soft);border-color:var(--ok);color:#005a30}
+.stg .k{width:18px;height:18px;border-radius:50%;background:var(--line);color:#fff;display:inline-flex;align-items:center;justify-content:center}
+.stg .k svg{width:12px;height:12px}
+.stg.done .k{background:var(--ok)}
+@media (max-width:640px){.vline{grid-template-columns:1fr}.stgs{justify-content:flex-start}}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.fchip{min-height:36px;padding:6px 12px;border:2px solid var(--border);background:#fff;font-size:13px;font-weight:700;cursor:pointer;color:var(--text)}
+.fchip.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+.filters input[type=search]{min-height:42px;flex:1;min-width:160px}
+.filters input[type=date]{min-height:42px;width:auto}
+.set-sec{display:grid;gap:16px;padding:20px;background:#fff;border:1px solid var(--border);border-top:5px solid var(--sky)}
+.set-sec h3{font-size:18px}
+.routes{display:grid;gap:6px}
+.route{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px;border:1px solid var(--line);font-size:14px;background:#fff}
+.route span{color:var(--muted);font-size:13px}
+.toggle{display:flex;align-items:center;gap:10px;font-size:15px;cursor:pointer}
+.toggle input{width:24px;height:24px}
+.login{max-width:460px;margin:0 auto}
+.hist{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.hist div b{color:var(--text);font-weight:700}
+.email-box{display:grid;gap:10px;padding:14px;border:1px solid var(--border);background:var(--panel)}
+.email-box pre{margin:0;white-space:pre-wrap;font-size:12.5px;line-height:1.45;max-height:220px;overflow:auto;background:#fff;border:1px solid var(--line);padding:10px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.day-ed{display:grid;gap:16px}
+.overlay{position:fixed;inset:0;background:rgba(11,12,12,.55);display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:0}
+.sheet{background:#fff;width:100%;max-width:780px;max-height:92vh;overflow:auto;border-radius:8px 8px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.25);animation:up .18s ease-out;border-top:6px solid var(--primary)}
+@media (min-width:700px){.overlay{align-items:center;padding:24px}.sheet{border-radius:var(--radius);max-height:88vh}}
+.sheet-h{position:sticky;top:0;background:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);z-index:1}
+.sheet-h h2{font-size:19px}
+.sheet-b{padding:18px;display:grid;gap:16px}
+.x{width:40px;height:40px;border:2px solid var(--border);background:#fff;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text);line-height:1}
+@keyframes up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--text);color:#fff;padding:12px 18px;font-size:14px;font-weight:500;box-shadow:0 10px 30px rgba(0,0,0,.3);z-index:60;max-width:calc(100% - 32px);display:none;border-left:6px solid var(--sky)}
+#toast.show{display:block;animation:up .18s ease-out}
+#toast.bad{border-left-color:var(--bad)}#toast.ok{border-left-color:#4caf79}
+</style>
+<section id="view-admin" hidden><div class="wrap wide" id="adminWrap"></div></section>
+</main>
+
+<footer><div class="wrap wide"><div><b>Περιφέρεια Ιονίων Νήσων</b><span id="footOrg">Π.Ε. Κεφαλληνίας &amp; Ιθάκης</span></div><div><b>Επικοινωνία</b><span id="footContact">—</span></div><div><b>Σταθμοί απολύμανσης</b><span id="footOp"></span></div></div></footer>
+<div id="modalRoot"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="config.js"></script>

@@ -1,0 +1,137 @@
+
+/* ====================== ενέργειες ====================== */
+async function updateRequest(code,fn,action,note){
+ const r=S.requests[code];if(!r)return false;const n=clone(r);fn(n);n.updatedAt=new Date().toISOString();
+ if(action)(n.history=n.history||[]).push({at:n.updatedAt,by:adminName(),action,note:note||''});
+ return Store.write('requests',code,n)
+}
+function csvOf(list){
+ const H=['Κωδικός','Κατάσταση','Ημερομηνία άφιξης','Επωνυμία','ΑΦΜ','Email','Τηλέφωνο','Α/Α οχήματος','Αρ. κυκλοφορίας','Κωδ. μεταφορέα','Οδηγός','Κινητό οδηγού','Κωδ. σφαγείου','Κτηνοτρόφος','Κωδ. εκτροφής','Πρόβατα/Αίγες','Αρνιά/Ερίφια','Σύνολο ζώων','Δρομολόγιο άφιξης','Ώρα άφιξης','Ημ. αναχώρησης','Δρομολόγιο αναχώρησης','Ώρα αναχώρησης','Απολύμανση άφιξης','Βεβαίωση','Φόρτωση','Σφράγιση','Σφραγίδα','Υποβολή','Πρωτόκολλο'];
+ const q=v=>{const s=String(v??'');return /[";\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+ const rows=[H];for(const r of list)(r.vehicles||[]).forEach((v,i)=>{const g=v.stages||{};rows.push([r.code,STATUS[r.status]?.l,fmtD(r.arrivalDate),r.trader.name,r.trader.afm,r.trader.email,r.trader.phone,i+1,v.plate,v.transporterCode,v.driverName,v.driverPhone,v.slaughterhouseCode,v.farmerName,v.farmCode,num(v.sheepGoats),num(v.lambsKids),vehicleTotal(v),v.arrRoute,v.arrTime,fmtD(v.depDate),v.depRoute,v.depTime,g.arrival?.done?fmtDT(g.arrival.at):'',g.arrival?.ref||'',g.loading?.done?fmtDT(g.loading.at):'',g.departure?.done?fmtDT(g.departure.at):'',g.departure?.ref||'',fmtDT(r.createdAt),r.protocolEmail?.status==='sent'?'ναι':'όχι'])});
+ return '\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n')
+}
+async function saveFile(name,text,mime){
+ if(window.claude?.use){
+  try{const dl=await Promise.race([window.claude.use('downloads'),sleep(4000).then(()=>null)]);
+   if(dl){await dl.save({filename:name,data:text});toast('Το αρχείο αποθηκεύτηκε.','ok');return}}
+  catch(e){console.warn(e);if(e?.code==='declined'){toast('Η λήψη ακυρώθηκε.');return}if(e?.code==='rate_limited'){toast('Περιμένετε λίγο και δοκιμάστε ξανά.','bad');return}}
+  openModal({type:'text',title:name,text,note:'Η λήψη αρχείων δεν είναι διαθέσιμη σε αυτή την προβολή. Αντιγράψτε το κείμενο και επικολλήστε το στο Excel.'});return}
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast('Λήψη αρχείου…','ok');return}catch(e){}
+ openModal({type:'text',title:name,text})
+}
+async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Αντιγράφηκε.','ok')}catch(e){openModal({type:'text',title:'Αντιγραφή',text:t})}}
+function dayProgramText(date){const vs=vehiclesOn(date);const L=[`ΠΡΟΓΡΑΜΜΑ ΟΧΗΜΑΤΩΝ ΖΩΝΤΩΝ ΖΩΩΝ · ${fmtDL(date)}`,`Θέσεις: ${usedFor(date)}/${capFor(date)}`,''];vs.forEach((x,i)=>{const {r,v}=x;L.push(`${i+1}. ${v.plate} · άφιξη ${v.arrRoute} ${v.arrTime} · ${r.trader.name} (${r.code})`,`   Οδηγός ${v.driverName} ${v.driverPhone} · ${vehicleTotal(v)} ζώα · εκτροφή ${v.farmCode} · σφαγείο ${v.slaughterhouseCode} · αναχ. ${fmtD(v.depDate)} ${v.depRoute} ${v.depTime}`)});if(!vs.length)L.push('Κανένα δηλωμένο όχημα.');return L.join('\n')}
+async function makeDemo(){
+ const names=['Δοκιμή Εμπορία Ζώων Α.Ε.','Δοκιμή Κτηνοτροφικά Β','Δοκιμή Μεταφορές Γ','Δοκιμή Έμπορος Δ'];const drivers=['Δοκιμαστικός Οδηγός Α','Δοκιμαστικός Οδηγός Β','Δοκιμαστικός Οδηγός Γ'];const farmers=['Δοκιμή Κτηνοτρόφος 1','Δοκιμή Κτηνοτρόφος 2','Δοκιμή Κτηνοτρόφος 3'];
+ const arr=routeOptions('arrival'),dep=routeOptions('departure');if(!arr.length||!dep.length){toast('Ορίστε πρώτα δρομολόγια.','bad');return}
+ const pick=a=>a[Math.floor(Math.random()*a.length)];const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+ S.ui.busy=true;renderAdmin();let made=0;
+ for(let k=0;k<8;k++){const date=addDays(today(),ri(0,9));if(freeFor(date)<=0)continue;const n=Math.min(freeFor(date),ri(1,2));const vehicles=[];for(let i=0;i<n;i++){const sg=ri(40,220),lk=ri(0,120);vehicles.push({id:uid(),plate:`ΚΕΖ ${ri(1000,9999)}`,transporterCode:`EL${ri(100000,999999)}`,driverName:pick(drivers),driverPhone:`69${ri(10000000,99999999)}`,slaughterhouseCode:`S-${ri(100,999)}`,farmerName:pick(farmers),farmCode:`EL${ri(1000000,9999999)}`,sheepGoats:sg,lambsKids:lk,total:sg+lk,arrRoute:pick(arr).v,arrTime:pick(['06:30','08:00','10:15','13:00','16:30']),depDate:addDays(date,ri(0,1)),depRoute:pick(dep).v,depTime:pick(['12:00','15:00','18:30','20:00']),stages:{arrival:{done:false,at:'',ref:'',by:''},loading:{done:false,at:'',ref:'',by:''},departure:{done:false,at:'',ref:'',by:''}}})}
+  const now=new Date(Date.now()-ri(1,72)*3600e3).toISOString();const code=makeCode(date);const status=pick(['submitted','submitted','approved','approved','rejected']);
+  const req={code,createdAt:now,updatedAt:now,status,arrivalDate:date,trader:{name:pick(names),afm:'000000000'.replace(/0/g,()=>ri(0,9)),email:'demo@example.gr',phone:`2671${ri(10000,99999)}`.padEnd(10,'0')},vehicles,totals:reqTotals(vehicles),history:[{at:now,by:'έμπορος',action:'Υποβολή αίτησης',note:'δοκιμαστική'}],adminNote:'',rejectReason:status==='rejected'?'Δοκιμαστική απόρριψη':'',protocolEmail:{status:pick(['pending','sent']),sentAt:'',by:''},source:'demo',demo:true};
+  if(await Store.write('requests',code,req))made++;await sleep(150)}
+ S.ui.busy=false;renderAdmin();toast(`Προστέθηκαν ${made} δοκιμαστικές αιτήσεις.`,'ok')
+}
+const A={
+ nav(el){S.ui.view=el.dataset.view;if(S.ui.view==='admin')S.ui.admin.msg=null;if(S.ui.view==='new'&&S.ui.submitted){S.ui.submitted=null;S.ui.notify=null;S.ui.form=newForm();S.ui.step=1;S.ui.errors={}}render();window.scrollTo({top:0})},
+ pickDate(el){const d=el.dataset.date;if(el.getAttribute('aria-disabled')==='true')return;const f=S.ui.form;f.date=d;if(f.count>freeFor(d))f.count=Math.max(1,freeFor(d));f.vehicles.forEach(v=>{if(!v.depDate||v.depDate<d)v.depDate=d});S.ui.calMonth=d.slice(0,7);S.ui.errors={};if(S.ui.step!==1)S.ui.step=1;renderNew()},
+ calPrev(){S.ui.calMonth=addMonths(S.ui.calMonth,-1);renderCalInto()},calNext(){S.ui.calMonth=addMonths(S.ui.calMonth,1);renderCalInto()},
+ countDec(){const f=S.ui.form;if(f.count>1)f.count--;renderNew()},countInc(){const f=S.ui.form;if(!f.date||f.count<freeFor(f.date))f.count++;renderNew()},
+ next(){const st=S.ui.step;if(!validateStep(st)){renderNew();const bad=$('#wizard .invalid input,#wizard .invalid select');if(bad)bad.focus();return}
+  if(st===1){const f=S.ui.form;while(f.vehicles.length<f.count)f.vehicles.push(newVehicle(f.vehicles[f.vehicles.length-1],f.date));while(f.vehicles.length>f.count)f.vehicles.pop()}
+  if(st===3){S.ui.form.count=S.ui.form.vehicles.length}
+  S.ui.step=Math.min(4,st+1);S.ui.errors={};renderNew();window.scrollTo({top:0,behavior:'smooth'})},
+ back(){S.ui.step=Math.max(1,S.ui.step-1);S.ui.errors={};renderNew();window.scrollTo({top:0,behavior:'smooth'})},
+ addVehicle(){const f=S.ui.form;if(f.vehicles.length>=freeFor(f.date))return;f.vehicles.push(newVehicle(f.vehicles[f.vehicles.length-1],f.date));f.count=f.vehicles.length;renderNew();const el=$('#veh_'+(f.vehicles.length-1));if(el)el.scrollIntoView({behavior:'smooth',block:'start'})},
+ removeVehicle(el){const f=S.ui.form;const i=num(el.dataset.idx);if(f.vehicles.length>1){f.vehicles.splice(i,1);f.count=f.vehicles.length;S.ui.errors={};renderNew()}},
+ submit(){submitRequest()},
+ copyCode(el){copyText(el.dataset.code)},
+ goStatus(el){S.ui.statusQ={code:el.dataset.code,afm:el.dataset.afm};S.ui.view='status';render();lookupStatus(false);window.scrollTo({top:0})},
+ newRequest(){S.ui.submitted=null;S.ui.notify=null;S.ui.form=newForm();S.ui.step=1;S.ui.errors={};renderNew();window.scrollTo({top:0})},
+ lookup(){lookupStatus(false)},
+ async cancelOwn(el){const ok=await confirmDlg('Να ακυρωθεί η αίτηση; Οι θέσεις θα ελευθερωθούν.',{ok:'Ακύρωση αίτησης',danger:true});if(!ok)return;
+  if(S.mode==='supabase'){try{const r=await Store.cancelOwn(el.dataset.code,el.dataset.afm);S.ui.statusResult=r;toast('Η αίτηση ακυρώθηκε.','ok');renderStatus();Store.loadPublic().catch(()=>{})}catch(e){toast(sbMessage(e),'bad')}return}
+  const r=S.requests[el.dataset.code];if(!r)return;const n=clone(r);n.status='cancelled';n.updatedAt=new Date().toISOString();(n.history=n.history||[]).push({at:n.updatedAt,by:'έμπορος',action:'Ακύρωση από τον έμπορο',note:''});if(await Store.write('requests',n.code,n)){toast('Η αίτηση ακυρώθηκε.','ok');lookupStatus(true)}},
+ /* --- διαχείριση --- */
+ async login(el,e){e?.preventDefault();const l=S.ui.admin.login;S.ui.busy=true;renderAdmin();
+  if(S.mode==='supabase'){try{const {data,error}=await Store.sb.auth.signInWithPassword({email:l.u.trim(),password:l.p});if(error)throw error;const ok=await Store.afterLogin(data.session);S.ui.busy=false;if(ok){S.ui.admin.login={u:'',p:''};S.ui.admin.msg=null;toast('Καλώς ήρθατε, '+(S.session.name||S.session.u)+'.','ok')}else{S.ui.admin.msg={c:'bad',t:'Ο λογαριασμός δεν έχει δικαιώματα διαχειριστή.'}}}
+   catch(err){S.ui.busy=false;S.ui.admin.msg={c:'bad',t:/Invalid login/i.test(err?.message||'')?'Λάθος email ή κωδικός.':sbMessage(err)};S.ui.admin.login.p=''}renderAdmin();return}
+  const a=S.admins[l.u.trim()];let ok=false;if(a){try{const h=await hashPw(l.p,a.salt);ok=h.hash===a.hash&&h.algo===a.algo}catch(err){}}
+  S.ui.busy=false;if(ok){setSession({u:a.username,name:a.name,exp:Date.now()+12*3600e3});S.ui.admin.login={u:'',p:''};S.ui.admin.msg=null;toast('Καλώς ήρθατε, '+(a.name||a.username)+'.','ok')}else{S.ui.admin.msg={c:'bad',t:'Λάθος όνομα χρήστη ή κωδικός.'};S.ui.admin.login.p=''}renderAdmin()},
+ async logout(){if(S.mode==='supabase'){try{await Store.sb.auth.signOut()}catch(e){}S.session=null;S.adminData=false;S.requests={};S.admins={}}else setSession(null);S.ui.admin.tab='overview';S.ui.admin.settingsDraft=null;S.ui.admin.modal=null;$('#modalRoot').innerHTML='';renderAdmin()},
+ async setupAdmin(){const d=S.ui.admin.setup;const u=d.u.trim();if(!/^[a-zA-Z0-9._-]{3,30}$/.test(u)){S.ui.admin.msg={c:'bad',t:'Το όνομα χρήστη πρέπει να έχει 3–30 λατινικούς χαρακτήρες, αριθμούς, τελεία ή παύλα.'};renderAdmin();return}if(d.p.length<8){S.ui.admin.msg={c:'bad',t:'Ο κωδικός πρέπει να έχει τουλάχιστον 8 χαρακτήρες.'};renderAdmin();return}if(d.p!==d.p2){S.ui.admin.msg={c:'bad',t:'Οι κωδικοί δεν ταιριάζουν.'};renderAdmin();return}
+  S.ui.busy=true;renderAdmin();const h=await hashPw(d.p);const a={username:u,name:d.name.trim()||u,...h,createdAt:new Date().toISOString()};const ok=await Store.write('admins',u,a);S.ui.busy=false;
+  if(ok){setSession({u,name:a.name,exp:Date.now()+12*3600e3});S.ui.admin.setup={u:'',name:'',p:'',p2:''};S.ui.admin.msg=null;toast('Ο λογαριασμός δημιουργήθηκε.','ok')}renderAdmin()},
+ adminTab(el){S.ui.admin.tab=el.dataset.tab;S.ui.admin.stageEdit=null;if(el.dataset.tab==='settings')S.ui.admin.settingsDraft=clone(S.settings);renderAdmin();window.scrollTo({top:0})},
+ openReq(el,e){e?.stopPropagation();S.ui.admin.stageEdit=null;openModal({type:'request',code:el.dataset.code})},
+ closeModal(){const m=S.ui.admin.modal;if(m?.type==='confirm')m.resolve(false);closeModal()},
+ overlay(el,e){if(e.target===el)A.closeModal()},
+ confirmYes(){const m=S.ui.admin.modal;if(m?.resolve)m.resolve(m.input?(m.value||''):true);closeModal()},confirmNo(){A.closeModal()},
+ filterStatus(el){S.ui.admin.filter.status=el.dataset.status;renderAdmin()},
+ async approve(el){if(await updateRequest(el.dataset.code,r=>{r.status='approved';r.rejectReason=''},'Έγκριση'))toast('Η αίτηση εγκρίθηκε.','ok')},
+ async reject(el){const reason=await confirmDlg('Απόρριψη της αίτησης; Ο έμπορος θα δει την αιτιολογία.',{ok:'Απόρριψη',danger:true,input:'Αιτιολογία'});if(reason===false)return;if(await updateRequest(el.dataset.code,r=>{r.status='rejected';r.rejectReason=reason||''},'Απόρριψη',reason))toast('Η αίτηση απορρίφθηκε.','ok');openModal({type:'request',code:el.dataset.code})},
+ async cancelReq(el){const ok=await confirmDlg('Ακύρωση της αίτησης; Οι θέσεις ελευθερώνονται.',{ok:'Ακύρωση αίτησης',danger:true});if(ok)await updateRequest(el.dataset.code,r=>{r.status='cancelled'},'Ακύρωση από την Υπηρεσία');openModal({type:'request',code:el.dataset.code})},
+ async complete(el){if(await updateRequest(el.dataset.code,r=>{r.status='completed'},'Ολοκλήρωση'))toast('Η αίτηση ολοκληρώθηκε.','ok')},
+ async reopen(el){await updateRequest(el.dataset.code,r=>{r.status='submitted';r.rejectReason=''},'Επαναφορά σε εκκρεμή')},
+ async saveNote(el){const m=S.ui.admin.modal;if(await updateRequest(el.dataset.code,r=>{r.adminNote=(m?.note??r.adminNote??'').trim()},'Σημείωση'))toast('Η σημείωση αποθηκεύτηκε.','ok')},
+ async markSent(el){if(await updateRequest(el.dataset.code,r=>{r.protocolEmail={status:'sent',sentAt:new Date().toISOString(),by:adminName()}},'Διαβίβαση στο πρωτόκολλο'))toast('Σημειώθηκε ως σταλμένο.','ok')},
+ async sendMail(el){S.ui.busy=true;renderModal();const res=await Store.notify(el.dataset.code);S.ui.busy=false;if(res.sent)toast('Το email στάλθηκε στο πρωτόκολλο.','ok');else toast(res.reason==='no_mail_config'?'Η αυτόματη αποστολή δεν έχει ρυθμιστεί (RESEND_API_KEY / MAIL_FROM).':res.reason==='no_protocol_email'?'Ορίστε πρώτα email πρωτοκόλλου στις ρυθμίσεις.':'Η αποστολή απέτυχε: '+(res.detail||res.reason),'bad');await Store.loadAdmin().catch(()=>{});renderModal()},
+ async deleteReq(el){const ok=await confirmDlg('Οριστική διαγραφή της αίτησης; Δεν αναιρείται.',{ok:'Διαγραφή',danger:true});if(!ok)return;closeModal();if(await Store.write('requests',el.dataset.code,null))toast('Η αίτηση διαγράφηκε.','ok')},
+ stage(el){const code=el.dataset.code,idx=num(el.dataset.idx),stage=el.dataset.stage;const r=S.requests[code];if(!r)return;const g=r.vehicles[idx].stages?.[stage];
+  if(g?.done){confirmDlg('Αναίρεση του σταδίου «'+STAGES.find(s=>s.k===stage).l+'»;',{ok:'Αναίρεση',danger:true}).then(async ok=>{if(ok)await updateRequest(code,x=>{x.vehicles[idx].stages[stage]={done:false,at:'',ref:'',by:''}},'Αναίρεση σταδίου',STAGES.find(s=>s.k===stage).l+' · '+r.vehicles[idx].plate);renderAdmin()});return}
+  S.ui.admin.stageEdit={code,idx,stage,ref:'',note:''};if(S.ui.admin.modal)renderModal();else renderAdmin();const i=$('#st_ref')||$('#st_note');if(i)i.focus()},
+ stageCancel(){S.ui.admin.stageEdit=null;if(S.ui.admin.modal)renderModal();else renderAdmin()},
+ async stageSave(){const se=S.ui.admin.stageEdit;if(!se)return;const s=STAGES.find(x=>x.k===se.stage);const r=S.requests[se.code];if(!r)return;const ok=await updateRequest(se.code,x=>{x.vehicles[se.idx].stages=x.vehicles[se.idx].stages||{};x.vehicles[se.idx].stages[se.stage]={done:true,at:new Date().toISOString(),ref:(se.ref||'').trim(),by:adminName()}},s.l,[r.vehicles[se.idx].plate,se.ref?s.s+' '+se.ref:'',se.note||''].filter(Boolean).join(' · '));
+  if(ok){S.ui.admin.stageEdit=null;toast(s.l+': καταχωρήθηκε.','ok');if(S.ui.admin.modal)renderModal();else renderAdmin()}},
+ copyDay(el){copyText(dayProgramText(el.dataset.date))},
+ copyText(el){copyText(el.dataset.text)},
+ exportCsv(){saveFile(`aitiseis-oximaton-${today()}.csv`,csvOf(filteredRequests()),'text/csv;charset=utf-8')},
+ acalPrev(){S.ui.admin.calMonth=addMonths(S.ui.admin.calMonth,-1);renderAdmin()},acalNext(){S.ui.admin.calMonth=addMonths(S.ui.admin.calMonth,1);renderAdmin()},
+ editDay(el){openModal({type:'day',date:el.dataset.date})},
+ dayClosed(el){const m=S.ui.admin.modal;m.closed=el.checked;renderModal()},
+ async daySave(el){const m=S.ui.admin.modal;const d=el.dataset.date;const c=capDoc(d);const cap=m.closed?(c&&c.capacity!=null?num(c.capacity):num(S.settings.defaultCapacity)):num(m.cap??(c&&c.capacity!=null?c.capacity:S.settings.defaultCapacity));const doc={date:d,capacity:Math.max(0,cap),closed:!!m.closed,note:(m.note??c?.note??'').trim(),updatedAt:new Date().toISOString(),by:adminName()};closeModal();if(await Store.write('capacity',d,doc))toast('Αποθηκεύτηκε.','ok')},
+ async dayReset(el){closeModal();if(await Store.write('capacity',el.dataset.date,null))toast('Επαναφέρθηκε στην προεπιλογή.','ok')},
+ bulkDay(el){S.ui.admin.bulk.days[num(el.dataset.i)]=el.checked?1:0},
+ async bulkApply(){const b=S.ui.admin.bulk;if(!b.from||!b.to||b.to<b.from){toast('Ορίστε σωστό διάστημα.','bad');return}if(b.cap===''){toast('Ορίστε αριθμό θέσεων.','bad');return}const days=[];for(let d=b.from;d<=b.to;d=addDays(d,1)){if(b.days[wdIndex(d)])days.push(d);if(days.length>370)break}
+  if(!days.length){toast('Καμία ημέρα δεν ταιριάζει.','bad');return}const ok=await confirmDlg(`Θα οριστούν ${num(b.cap)} θέσεις σε ${days.length} ημέρες (${fmtD(b.from)} – ${fmtD(b.to)}).`,{ok:'Εφαρμογή'});if(!ok)return;
+  S.ui.busy=true;renderAdmin();let n=0;for(const d of days){const c=capDoc(d)||{};if(await Store.write('capacity',d,{date:d,capacity:num(b.cap),closed:num(b.cap)===0,note:(b.note||c.note||'').trim(),updatedAt:new Date().toISOString(),by:adminName()}))n++;await sleep(S.mode==='supabase'?30:80)}S.ui.busy=false;renderAdmin();toast(`Ενημερώθηκαν ${n} ημέρες.`,'ok')},
+ async saveSettings(){const d=S.ui.admin.settingsDraft;const s={...S.settings,...d,routes:S.settings.routes,defaultCapacity:Math.max(0,num(d.defaultCapacity)),minLeadDays:Math.max(0,num(d.minLeadDays)),horizonDays:Math.max(1,num(d.horizonDays)),autoApprove:!!d.autoApprove};S.ui.busy=true;renderAdmin();const ok=await Store.write('settings','general',s);S.ui.busy=false;if(ok){S.ui.admin.settingsDraft=clone(S.settings);toast('Οι ρυθμίσεις αποθηκεύτηκαν.','ok')}renderAdmin()},
+ async routeAdd(){const r=S.ui.admin.routeDraft;if(!r.from.trim()||!r.to.trim()){toast('Συμπληρώστε «Από» και «Προς».','bad');return}const s=clone(S.settings);s.routes=[...(s.routes||[]),{id:uid(),kind:r.kind,from:r.from.trim(),to:r.to.trim(),company:r.company.trim()}];if(await Store.write('settings','general',s)){S.ui.admin.routeDraft={kind:r.kind,from:'',to:'',company:''};if(S.ui.admin.settingsDraft)S.ui.admin.settingsDraft.routes=s.routes;toast('Το δρομολόγιο προστέθηκε.','ok');renderAdmin()}},
+ async routeDel(el){const s=clone(S.settings);s.routes=(s.routes||[]).filter(r=>r.id!==el.dataset.id);if(await Store.write('settings','general',s)){if(S.ui.admin.settingsDraft)S.ui.admin.settingsDraft.routes=s.routes;renderAdmin()}},
+ async adminAdd(){const d=S.ui.admin.adminDraft;const u=d.u.trim();
+  if(S.mode==='supabase'){if(!validEmail(u)){toast('Δώστε έγκυρο email.','bad');return}if(d.p.length<8){toast('Ο κωδικός πρέπει να έχει τουλάχιστον 8 χαρακτήρες.','bad');return}S.ui.busy=true;renderAdmin();try{await Store.adminFn({action:'create',email:u,password:d.p,name:d.name.trim()});S.ui.admin.adminDraft={u:'',name:'',p:''};toast('Ο διαχειριστής προστέθηκε.','ok');await Store.loadAdmin()}catch(e){toast(/already|exists|registered/i.test(e.message)?'Υπάρχει ήδη λογαριασμός με αυτό το email.':sbMessage(e),'bad')}S.ui.busy=false;renderAdmin();return}
+  if(!/^[a-zA-Z0-9._-]{3,30}$/.test(u)){toast('Μη έγκυρο όνομα χρήστη (3–30 λατινικοί χαρακτήρες).','bad');return}if(S.admins[u]){toast('Υπάρχει ήδη αυτός ο χρήστης.','bad');return}if(d.p.length<8){toast('Ο κωδικός πρέπει να έχει τουλάχιστον 8 χαρακτήρες.','bad');return}const h=await hashPw(d.p);if(await Store.write('admins',u,{username:u,name:d.name.trim()||u,...h,createdAt:new Date().toISOString(),by:adminName()})){S.ui.admin.adminDraft={u:'',name:'',p:''};toast('Ο διαχειριστής προστέθηκε.','ok');renderAdmin()}},
+ async adminPw(el){const u=el.dataset.u;const label=el.dataset.label||u;const p=await confirmDlg(`Νέος κωδικός για τον χρήστη ${label} (τουλάχιστον 8 χαρακτήρες).`,{ok:'Αλλαγή',input:'Νέος κωδικός',password:true});if(p===false)return;if((p||'').length<8){toast('Ο κωδικός πρέπει να έχει τουλάχιστον 8 χαρακτήρες.','bad');return}
+  if(S.mode==='supabase'){try{await Store.adminFn({action:'set_password',user_id:u,password:p});toast('Ο κωδικός άλλαξε.','ok')}catch(e){toast(sbMessage(e),'bad')}return}
+  const h=await hashPw(p);const a={...S.admins[u],...h,updatedAt:new Date().toISOString()};if(await Store.write('admins',u,a))toast('Ο κωδικός άλλαξε.','ok')},
+ async adminDel(el){const u=el.dataset.u;const label=el.dataset.label||u;if(u===session()?.u||u===session()?.uid){toast('Δεν μπορείτε να διαγράψετε τον εαυτό σας.','bad');return}const ok=await confirmDlg(`Διαγραφή του διαχειριστή ${label};`,{ok:'Διαγραφή',danger:true});if(!ok)return;
+  if(S.mode==='supabase'){try{await Store.adminFn({action:'delete',user_id:u});toast('Διαγράφηκε.','ok');await Store.loadAdmin()}catch(e){toast(e.message==='LAST_ADMIN'?'Δεν μπορεί να διαγραφεί ο τελευταίος διαχειριστής.':sbMessage(e),'bad')}renderAdmin();return}
+  if(await Store.write('admins',u,null))toast('Διαγράφηκε.','ok')},
+ demoAdd(){makeDemo()},
+ async demoClear(){const list=Object.values(S.requests).filter(r=>r.demo);if(!list.length){toast('Δεν υπάρχουν δοκιμαστικές αιτήσεις.','bad');return}const ok=await confirmDlg(`Διαγραφή ${list.length} δοκιμαστικών αιτήσεων;`,{ok:'Διαγραφή',danger:true});if(!ok)return;S.ui.busy=true;renderAdmin();for(const r of list){await Store.write('requests',r.code,null);await sleep(60)}S.ui.busy=false;renderAdmin();toast('Οι δοκιμαστικές αιτήσεις διαγράφηκαν.','ok')}
+};
+
+/* ====================== συμβάντα ====================== */
+document.addEventListener('click',e=>{const el=e.target.closest('[data-action]');if(!el)return;const a=el.dataset.action;if(el.tagName==='INPUT'&&(el.type==='checkbox'||el.type==='file'))return;if(el.tagName==='A'&&el.getAttribute('href')&&el.getAttribute('href')!=='#')return;if(el.tagName==='A')e.preventDefault();if(A[a]){try{const r=A[a](el,e);if(r&&r.catch)r.catch(err=>{console.error(err);toast('Σφάλμα: '+(err?.message||err),'bad')})}catch(err){console.error(err);toast('Σφάλμα: '+(err?.message||err),'bad')}}});
+document.addEventListener('submit',e=>{const el=e.target.closest('form');if(!el)return;if(el.id==='loginForm'){e.preventDefault();A.login(null,e)}else if(el.id==='statusForm'){e.preventDefault();lookupStatus(false)}});
+document.addEventListener('change',e=>{const el=e.target;if(el.dataset.action==='bulkDay'||el.dataset.action==='dayClosed'){A[el.dataset.action](el,e);return}if(el.dataset.bind&&(el.type==='checkbox'||el.tagName==='SELECT'))bind(el)});
+document.addEventListener('input',e=>{const el=e.target;if(el.dataset.bind&&el.type!=='checkbox')bind(el)});
+function bind(el){const p=el.dataset.bind;const v=el.type==='checkbox'?el.checked:el.value;setPath(S.ui,p,v);
+ const m=p.match(/^form\.vehicles\.(\d+)\.(sheepGoats|lambsKids)$/);if(m){const i=num(m[1]);const t=$('#tot_'+i);if(t)t.textContent=vehicleTotal(S.ui.form.vehicles[i]);const ta=$('#totAll');if(ta)ta.textContent=reqTotals(S.ui.form.vehicles).animals}
+ if(p.startsWith('form.')&&S.ui.errors[p]){delete S.ui.errors[p];const f=el.closest('.field');if(f){f.classList.remove('invalid');const er=f.querySelector('.err');if(er)er.remove();el.removeAttribute('aria-invalid')}}
+ if(p==='admin.filter.q'||p==='admin.filter.from'||p==='admin.filter.to'){clearTimeout(bind._t);bind._t=setTimeout(()=>{if(S.ui.view==='admin'&&S.ui.admin.tab==='requests'){const list=$('#adminWrap .list');const html=renderRequests();const tmp=document.createElement('div');tmp.innerHTML=html;const nl=tmp.querySelector('.list');if(list&&nl)list.replaceWith(nl);const cnt=$('[data-action=exportCsv]');const nc=tmp.querySelector('[data-action=exportCsv]');if(cnt&&nc)cnt.innerHTML=nc.innerHTML}},200)}
+ snapshotHot()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.ui.admin.modal)A.closeModal()});
+let toastT;function toast(t,c){const el=$('#toast');el.textContent=t;el.className='show '+(c||'');clearTimeout(toastT);toastT=setTimeout(()=>{el.className=''},4200)}
+
+/* ====================== μνήμη σελίδας (republish) & εκκίνηση ====================== */
+let hotReg=false;function snapshotHot(){if(hotReg)return;hotReg=true;try{window.claude?.hot?.snapshot?.(()=>{const u=clone(S.ui);if(u.admin){u.admin.login={u:'',p:''};u.admin.setup={u:'',name:'',p:'',p2:''};u.admin.adminDraft={u:'',name:'',p:''};u.admin.modal=u.admin.modal&&u.admin.modal.type!=='confirm'?{type:u.admin.modal.type,code:u.admin.modal.code,date:u.admin.modal.date}:null;if(u.admin.settingsDraft)u.admin.settingsDraft.logo=''}return u})}catch(e){}}
+function start(saved){
+ try{if(saved&&saved.view){const u=saved;S.ui={...S.ui,...u,admin:{...S.ui.admin,...(u.admin||{})}};S.ui.busy=false;S.ui.errors=S.ui.errors||{}}}catch(e){}
+ if(!S.ui.form)S.ui.form=newForm();
+ render();Store.init().then(()=>{render()}).catch(e=>{console.error(e);Store.useLocal();render()});
+}
+const hot=window.claude?.hot;
+if(hot&&typeof hot.ready==='function')hot.ready(d=>start(d||{}));else start(hot?.data??{});
+})();
