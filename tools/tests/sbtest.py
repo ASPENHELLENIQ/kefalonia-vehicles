@@ -145,6 +145,11 @@ async def main():
         async with page.expect_download() as dl:
             await page.click('[data-action=exportCsv]')
         d = await dl.value; txt = open(await d.path(), encoding='utf-8-sig').read(); print('csv lines', len(txt.splitlines()))
+        # delete the submitted request → its 4 files are removed from storage too
+        await page.click(f'[data-action=openReq][data-code="{code}"]'); await page.wait_for_timeout(500)
+        await page.click('.sheet [data-action=deleteReq]'); await page.wait_for_timeout(300); await page.click('[data-action=confirmYes]'); await page.wait_for_timeout(600)
+        left = await page.evaluate('()=>window.__STORE.size'); print('files left after delete', left); assert left == 0
+        assert await page.evaluate(f'()=>window.__DB.requests.some(r=>r.code==="{code}")') is False
         # logout → login screen
         await page.click('[data-action=logout]'); await page.wait_for_timeout(300)
         assert await page.locator('#loginForm').count() == 1

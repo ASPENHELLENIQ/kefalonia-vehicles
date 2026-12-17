@@ -99,6 +99,7 @@
     createSignedUrls: async (paths, exp) => { if (!isAdmin()) return { data: paths.map(p => ({ path: p, signedUrl: null, error: 'Object not found' })), error: null }; return { data: paths.map(p => ({ path: p, signedUrl: STORE.has(p) ? URL.createObjectURL(STORE.get(p).blob) : null })), error: null }; },
     createSignedUrl: async (p, exp) => { if (!isAdmin() || !STORE.has(p)) return { data: null, error: { message: 'Object not found' } }; return { data: { signedUrl: URL.createObjectURL(STORE.get(p).blob) }, error: null }; },
     download: async (p) => STORE.has(p) ? { data: STORE.get(p).blob, error: null } : { data: null, error: { message: 'Object not found' } },
+    remove: async (paths) => { if (!isAdmin()) return { data: [], error: null }; paths.forEach(p => STORE.delete(p)); return { data: paths.map(p => ({ name: p })), error: null }; },
   }) };
   window.supabase = { createClient: () => ({ from: (t) => new Q(t), rpc, auth, functions, channel, storage }) };
   window.__DB = DB;
