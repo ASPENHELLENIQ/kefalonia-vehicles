@@ -76,7 +76,7 @@ const S={mode:'connecting',settings:clone(DEFAULT_SETTINGS),capacity:{},requests
  session:null,clientId:uid()};
 function newVehicle(prev,date){return {id:uid(),plate:'',trailer:false,trailerPlate:'',transporterCode:'',driverName:'',driverPhone:'',slaughterhouseCode:'',farmerName:'',farmCode:'',sheepGoats:'',lambsKids:'',arrFerryId:prev?.arrFerryId||'',arrRoute:prev?.arrRoute||'',arrTime:prev?.arrTime||'',depDate:prev?.depDate||date||'',depFerryId:prev?.depFerryId||'',depRoute:prev?.depRoute||'',depTime:prev?.depTime||''}}
 function newForm(){let tr={name:'',afm:'',email:'',phone:''};try{const s=localStorage.getItem(LS_TRADER);if(s)tr={...tr,...JSON.parse(s)}}catch(e){}return {date:'',count:1,trader:tr,vehicles:[newVehicle()],consent:false}}
-function applyFerry(v,side){const id=v[side+'FerryId'];if(id&&id!=='other'){const f=ferryById(id);if(f){v[side+'Route']=ferryLabel(f);v[side+'Time']=side==='arr'?f.arr:f.dep}}else if(!id){v[side+'Route']='';v[side+'Time']=''}}
+function applyFerry(v,side){const id=v[side+'FerryId'];if(id&&id!=='other'){const f=ferryById(id);if(f){const op=f.operator?' · '+f.operator:'';v[side+'Route']=side==='arr'?`${f.from} → ${f.to}${op} (αναχ. ${f.dep})`:`${f.from} → ${f.to}${op} (άφιξη ${f.arr})`;v[side+'Time']=side==='arr'?f.arr:f.dep}}else if(!id){v[side+'Route']='';v[side+'Time']=''}}
 const plateLabel=v=>v.plate+(v.trailer&&v.trailerPlate?' + ρυμ. '+v.trailerPlate:'');
 const getPath=(o,p)=>p.split('.').reduce((a,k)=>a?.[k],o);
 function setPath(o,p,v){const ks=p.split('.');let t=o;for(let i=0;i<ks.length-1;i++){if(t[ks[i]]==null)t[ks[i]]={};t=t[ks[i]]}t[ks[ks.length-1]]=v}
