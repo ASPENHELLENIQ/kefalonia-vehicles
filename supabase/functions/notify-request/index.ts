@@ -28,7 +28,7 @@ function protocolText(r: any) {
   L.push(`ΟΧΗΜΑΤΑ (${vs.length})`);
   // deno-lint-ignore no-explicit-any
   vs.forEach((v: any, i: number) => {
-    L.push(`${i + 1}. Αρ. κυκλοφορίας: ${v.plate || "—"} | Κωδικός μεταφορέα: ${v.transporterCode || "—"}`,
+    L.push(`${i + 1}. Αρ. κυκλοφορίας: ${v.plate || "—"}${v.trailer && v.trailerPlate ? ` | Ρυμουλκούμενο: ${v.trailerPlate}` : ""} | Κωδικός μεταφορέα: ${v.transporterCode || "—"}`,
       `   Οδηγός: ${v.driverName || "—"} (κιν. ${v.driverPhone || "—"})`,
       `   Κωδικός σφαγείου: ${v.slaughterhouseCode || "—"}`,
       `   Κτηνοτρόφος παραλαβής: ${v.farmerName || "—"} | Κωδικός εκτροφής: ${v.farmCode || "—"}`,
@@ -50,6 +50,9 @@ function traderText(r: any, protocolEmail: string, contact: string) {
     `Ημερομηνία άφιξης: ${fmtD(r.arrival_date)} (${fmtDL(r.arrival_date)})`,
     `Οχήματα: ${vs.length} · Ζώα: ${r.totals?.animals ?? 0}`,
     `Κατάσταση: ${STATUS[r.status] || r.status}`, "",
+    // deno-lint-ignore no-explicit-any
+    ...vs.map((v: any, i: number) => `Όχημα ${i + 1}: ${v.plate || "—"}${v.trailer && v.trailerPlate ? ` + ρυμουλκούμενο ${v.trailerPlate}` : ""} · άφιξη ${v.arrRoute || "—"} ${v.arrTime || ""} · αναχώρηση ${fmtD(v.depDate)} ${v.depRoute || "—"} ${v.depTime || ""}`.replace(/\s+/g, " ").trim()),
+    "",
     "Τι ακολουθεί:",
     r.status === "approved" ? "- Η αίτηση εγκρίθηκε αυτόματα γιατί υπήρχαν διαθέσιμες θέσεις." : "- Η Υπηρεσία θα ελέγξει την αίτηση και θα την εγκρίνει.",
     "- Κατά την άφιξη στο νησί, το όχημα περνά πρώτα από τον σταθμό απολύμανσης για απολύμανση και βεβαίωση.",

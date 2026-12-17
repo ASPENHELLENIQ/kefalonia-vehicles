@@ -7,6 +7,17 @@ def valid_afm():
     for n in range(100000000, 100001000):
         a = str(n); s = sum(int(a[i]) * (2 ** (8 - i)) for i in range(8))
         if (s % 11) % 10 == int(a[8]): return a
+async def pick_ferry(page, i, side, force_other=False):
+    sel = f'#f_form_vehicles_{i}_{side}FerryId'
+    vals = await page.eval_on_selector_all(f'{sel} option', 'os=>os.map(o=>o.value)')
+    real = [v for v in vals if v not in ('', 'other')]
+    if real and not force_other:
+        await page.select_option(sel, real[0]); return real[0]
+    await page.select_option(sel, 'other')
+    await page.fill(f'#f_form_vehicles_{i}_{side}Route', 'Κυλλήνη → Πόρος (χειροκίνητα)')
+    await page.fill(f'#f_form_vehicles_{i}_{side}Time', '08:00' if side == 'arr' else '18:00')
+    return 'other'
+
 async def main():
     afm = valid_afm()
     async with async_playwright() as p:
@@ -25,9 +36,12 @@ async def main():
         await page.fill('#f_form_trader_name', 'Έμπορος Δοκιμής'); await page.fill('#f_form_trader_afm', afm); await page.fill('#f_form_trader_email', 'a@b.gr'); await page.fill('#f_form_trader_phone', '6971234567')
         await page.click('[data-action=next]'); await page.wait_for_timeout(200)
         for i in range(2):
-            for k, v in {'plate': f'ΚΕΖ 100{i}', 'transporterCode': 'T1', 'driverName': 'Οδηγός', 'driverPhone': '6981234567', 'slaughterhouseCode': 'S1', 'farmerName': 'Κτην.', 'farmCode': 'EL1', 'sheepGoats': '10', 'lambsKids': '5', 'arrTime': '08:00', 'depDate': d2, 'depTime': '18:00'}.items():
+            for k, v in {'plate': f'ΚΕΖ 100{i}', 'transporterCode': 'T1', 'driverName': 'Οδηγός', 'driverPhone': '6981234567', 'slaughterhouseCode': 'S1', 'farmerName': 'Κτην.', 'farmCode': 'EL1', 'sheepGoats': '10', 'lambsKids': '5', 'depDate': d2}.items():
                 await page.fill(f'#f_form_vehicles_{i}_{k}', v)
-            await page.select_option(f'#f_form_vehicles_{i}_arrRoute', index=1); await page.select_option(f'#f_form_vehicles_{i}_depRoute', index=1)
+            await page.dispatch_event(f'#f_form_vehicles_{i}_depDate', 'change')
+            if i == 0:
+                await page.check(f'#f_form_vehicles_{i}_trailer'); await page.fill(f'#f_form_vehicles_{i}_trailerPlate', 'ρυμ 777')
+            await pick_ferry(page, i, 'arr', force_other=(i == 1)); await pick_ferry(page, i, 'dep')
         await page.screenshot(path='/home/claude/test/s2-step3.png', full_page=True)
         await page.click('[data-action=next]'); await page.wait_for_timeout(200)
         await page.check('input[data-bind="form.consent"]'); await page.click('[data-action=submit]'); await page.wait_for_timeout(1200)
@@ -82,7 +96,7 @@ async def main():
         await page.fill('#f_admin_settingsDraft_protocolEmail', 'protokollo@example.gr'); await page.click('[data-action=saveSettings]'); await page.wait_for_timeout(500)
         srv = await page.evaluate('()=>window.__DB.settings[0].data.protocolEmail'); print('settings saved server-side:', srv); assert srv == 'protokollo@example.gr'
         await page.fill('#ad_u', 'new@aspen.gr'); await page.fill('#ad_n', 'Νέος Διαχειριστής'); await page.fill('#ad_p', 'pass12345'); await page.click('[data-action=adminAdd]'); await page.wait_for_timeout(700)
-        n_adm = await page.locator('.set-sec .route').count(); print('routes+admins rows', n_adm)
+        n_adm = await page.locator('.set-sec .route').count(); n_f = await page.locator('.set-sec .ferry').count(); print('admin rows', n_adm, 'ferry rows', n_f); assert n_f >= 19
         assert await page.evaluate('()=>window.__DB.admin_profiles.length') == 2
         await page.screenshot(path='/home/claude/test/s7-settings.png', full_page=True)
         # demo data in supabase mode (admin insert)

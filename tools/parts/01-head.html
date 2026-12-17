@@ -190,6 +190,18 @@ footer b{display:block;font-size:15px}
 .veh-h h3{font-size:17px}
 .veh-b{padding:18px 16px;display:grid;gap:16px}
 .veh-sec{font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--brand);margin-top:2px}
+.grid1{display:grid;gap:16px 20px}
+[hidden]{display:none!important}
+.check.trailer-add{border:0;padding:0 0 12px;background:transparent;align-items:center;font-weight:700;align-self:end;min-height:48px}
+
+@media (max-width:600px){.check.trailer-add{padding:0;min-height:0;margin-top:-6px}}
+.check.trailer-add input{width:22px;height:22px}
+.ferry-manual{display:grid;gap:12px;padding:12px 14px;border:2px dashed var(--border);background:var(--panel)}
+.ferry{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px;border:1px solid var(--line);font-size:14px;background:#fff}
+.ferry span{color:var(--muted);font-size:13px;display:block}
+.days{display:flex;flex-wrap:wrap;gap:6px}
+.days label{display:flex;align-items:center;gap:6px;border:2px solid var(--border);padding:6px 10px;font-size:14px;cursor:pointer;background:#fff}
+.days input{width:18px;height:18px}
 .total{display:flex;align-items:center;justify-content:space-between;background:#fff8d6;border-left:6px solid var(--sun);padding:10px 14px;font-weight:700;color:var(--text)}
 .total b{font-size:20px}
 .rev{display:grid;gap:16px}
@@ -330,7 +342,7 @@ footer b{display:block;font-size:15px}
 <section id="view-admin" hidden><div class="wrap wide" id="adminWrap"></div></section>
 </main>
 
-<footer><div class="wrap wide"><div><b>Περιφέρεια Ιονίων Νήσων</b><span id="footOrg">Π.Ε. Κεφαλληνίας &amp; Ιθάκης</span></div><div><b>Επικοινωνία</b><span id="footContact">—</span></div><div><b>Σταθμοί απολύμανσης</b><span id="footOp"></span></div></div></footer>
+<footer><div class="wrap wide"><div><b>Περιφέρεια Ιονίων Νήσων</b><span id="footOrg">Π.Ε. Κεφαλληνίας &amp; Ιθάκης</span></div><div><b>Επικοινωνία</b><span id="footContact">—</span></div></div></footer>
 <div id="modalRoot"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="config.js"></script>

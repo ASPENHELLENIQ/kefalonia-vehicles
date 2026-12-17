@@ -4,7 +4,7 @@
   const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const DB = {
-    settings: [{ id: 1, data: { orgUnit: 'Π.Ε. Κεφαλληνίας & Ιθάκης · Δ/νση Αγροτικής Οικονομίας & Κτηνιατρικής', protocolEmail: '', ccEmails: 'cc@example.gr', defaultCapacity: 6, minLeadDays: 1, horizonDays: 60, autoApprove: false, contactPhone: '26713 60530', contactNote: 'Διοικητήριο, Αργοστόλι 28100', operatorName: 'ASPEN HELLENiQ INNOVATIONS ΙΚΕ', logo: '', routes: [{ id: 'a1', kind: 'arrival', from: 'Κυλλήνη', to: 'Πόρος Κεφαλονιάς', company: 'Levante Ferries' }, { id: 'd1', kind: 'departure', from: 'Πόρος Κεφαλονιάς', to: 'Κυλλήνη', company: 'Levante Ferries' }] }, updated_at: new Date().toISOString() }],
+    settings: [{ id: 1, data: { orgUnit: 'Π.Ε. Κεφαλληνίας & Ιθάκης · Δ/νση Αγροτικής Οικονομίας & Κτηνιατρικής', protocolEmail: '', ccEmails: 'cc@example.gr', defaultCapacity: 6, minLeadDays: 1, horizonDays: 60, autoApprove: false, contactPhone: '26713 60530', contactNote: 'Διοικητήριο, Αργοστόλι 28100', logo: '' }, updated_at: new Date().toISOString() }],
     capacity: [], requests: [],
     admin_profiles: [{ user_id: 'u-1', email: 'aagelaris@aspen.gr', name: 'Αντώνης Αγγελάρης', created_at: new Date().toISOString(), created_by: 'init' }],
   };

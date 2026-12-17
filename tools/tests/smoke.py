@@ -12,6 +12,17 @@ def valid_afm():
         if (s % 11) % 10 == int(a[8]):
             return a
 
+async def pick_ferry(page, i, side, force_other=False):
+    sel = f'#f_form_vehicles_{i}_{side}FerryId'
+    vals = await page.eval_on_selector_all(f'{sel} option', 'os=>os.map(o=>o.value)')
+    real = [v for v in vals if v not in ('', 'other')]
+    if real and not force_other:
+        await page.select_option(sel, real[0]); return real[0]
+    await page.select_option(sel, 'other')
+    await page.fill(f'#f_form_vehicles_{i}_{side}Route', 'Κυλλήνη → Πόρος (χειροκίνητα)')
+    await page.fill(f'#f_form_vehicles_{i}_{side}Time', '08:00' if side == 'arr' else '18:00')
+    return 'other'
+
 async def main():
     afm = valid_afm()
     print('test AFM', afm)
@@ -108,11 +119,16 @@ async def main():
             await page.fill(f'#f_form_vehicles_{i}_farmCode', 'EL1234567')
             await page.fill(f'#f_form_vehicles_{i}_sheepGoats', '120')
             await page.fill(f'#f_form_vehicles_{i}_lambsKids', '30')
-            await page.select_option(f'#f_form_vehicles_{i}_arrRoute', index=1)
-            await page.fill(f'#f_form_vehicles_{i}_arrTime', '08:30')
+            if i == 0:
+                await page.check(f'#f_form_vehicles_{i}_trailer')
+                assert not await page.locator('#trl_0').is_hidden(), 'trailer field hidden'
+                await page.fill(f'#f_form_vehicles_{i}_trailerPlate', 'ΡΥΜ 555')
+            a = await pick_ferry(page, i, 'arr', force_other=(i == 1))
             await page.fill(f'#f_form_vehicles_{i}_depDate', d2)
-            await page.select_option(f'#f_form_vehicles_{i}_depRoute', index=1)
-            await page.fill(f'#f_form_vehicles_{i}_depTime', '18:00')
+            await page.dispatch_event(f'#f_form_vehicles_{i}_depDate', 'change')
+            d = await pick_ferry(page, i, 'dep')
+            print('vehicle', i, 'ferries', a, d)
+        assert await page.locator('#arrman_1').is_visible() and await page.locator('#arrman_0').is_hidden(), 'manual ferry block visibility wrong'
         tot = await page.locator('#tot_0').inner_text()
         tall = await page.locator('#totAll').inner_text()
         print('vehicle total', tot, 'all', tall)
@@ -121,6 +137,10 @@ async def main():
         await page.click('[data-action=next]')
         await page.wait_for_timeout(300)
         await page.screenshot(path='/home/claude/test/m9-step4.png', full_page=True)
+        rev = await page.locator('.rev').inner_text()
+        assert 'Ρυμουλκούμενο ΡΥΜ 555' in rev, 'trailer missing in review'
+        assert 'χειροκίνητα' in rev and '→' in rev, 'ferry labels missing in review'
+        print('review ok (trailer + ferries)')
         # submit without consent → error
         await page.click('[data-action=submit]')
         await page.wait_for_timeout(300)

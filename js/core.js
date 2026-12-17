@@ -1,5 +1,4 @@
 'use strict';
-
 /* ====================== βοηθητικά ====================== */
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -30,14 +29,40 @@ const ICON={check:I('<path d="m5 12 5 5L20 7"/>'),plus:I('<path d="M12 5v14M5 12
 const STATUS={submitted:{l:'Υποβλήθηκε',c:'info'},approved:{l:'Εγκρίθηκε',c:'ok'},rejected:{l:'Απορρίφθηκε',c:'bad'},cancelled:{l:'Ακυρώθηκε',c:'muted'},completed:{l:'Ολοκληρώθηκε',c:'done'}};
 const COUNTS=['submitted','approved','completed'];
 const STAGES=[{k:'arrival',l:'Απολύμανση άφιξης',s:'Αρ. βεβαίωσης',short:'Απολ. άφιξης'},{k:'loading',l:'Φόρτωση ζώων',s:'',short:'Φόρτωση'},{k:'departure',l:'Απολύμανση & σφράγιση αναχώρησης',s:'Αρ. σφραγίδας',short:'Σφράγιση'}];
-const DEFAULT_ROUTES=[
- {id:'a1',kind:'arrival',from:'Κυλλήνη',to:'Πόρος Κεφαλονιάς',company:'Levante Ferries'},{id:'a2',kind:'arrival',from:'Κυλλήνη',to:'Αργοστόλι',company:'Levante Ferries'},
- {id:'a3',kind:'arrival',from:'Πάτρα',to:'Σάμη',company:'Levante Ferries'},{id:'a4',kind:'arrival',from:'Αστακός',to:'Σάμη',company:'Ionion Pelagos'},
- {id:'a5',kind:'arrival',from:'Αστακός',to:'Πισαετός Ιθάκης',company:'Ionion Pelagos'},{id:'a6',kind:'arrival',from:'Νυδρί Λευκάδας',to:'Φισκάρδο',company:'West Ferry (εποχικό)'},
- {id:'d1',kind:'departure',from:'Πόρος Κεφαλονιάς',to:'Κυλλήνη',company:'Levante Ferries'},{id:'d2',kind:'departure',from:'Αργοστόλι',to:'Κυλλήνη',company:'Levante Ferries'},
- {id:'d3',kind:'departure',from:'Σάμη',to:'Πάτρα',company:'Levante Ferries'},{id:'d4',kind:'departure',from:'Σάμη',to:'Αστακός',company:'Ionion Pelagos'},
- {id:'d5',kind:'departure',from:'Πισαετός Ιθάκης',to:'Αστακός',company:'Ionion Pelagos'},{id:'d6',kind:'departure',from:'Φισκάρδο',to:'Νυδρί Λευκάδας',company:'West Ferry (εποχικό)'}];
-const DEFAULT_SETTINGS={orgUnit:'Π.Ε. Κεφαλληνίας & Ιθάκης · Δ/νση Αγροτικής Οικονομίας & Κτηνιατρικής',protocolEmail:'',ccEmails:'',defaultCapacity:6,minLeadDays:1,horizonDays:60,autoApprove:false,contactPhone:'',contactNote:'',operatorName:'ASPEN HELLENiQ INNOVATIONS ΙΚΕ',logo:'',routes:DEFAULT_ROUTES};
+const ISLAND_PORTS=['Πόρος','Σάμη','Αργοστόλι','Πισαετός','Φισκάρδο','Πεσσάδα','Βαθύ','Ληξούρι'];
+const LEV='Levante Ferries',ION='Ionion Pelagos';const XMAS=['2026-12-21','2026-12-22','2026-12-25','2027-01-01'];
+const F=(id,from,to,dep,arr,days,dateFrom,dateTo,skip,operator,vessel)=>({id,from,to,dep,arr,days,dateFrom,dateTo,skipDates:skip||[],operator,vessel:vessel||''});
+/* Δημοσιευμένα δρομολόγια (gtp.gr, Δεκέμβριος 2026) – ίδια με την εφαρμογή σταθμών */
+const DEFAULT_FERRIES=[
+ F('kp0815','Κυλλήνη','Πόρος','08:15','09:45',[1,2,3,4,5,6],'2026-12-01','2027-04-28',[...XMAS,'2026-12-26','2027-01-06','2027-03-15','2027-03-25'],LEV),
+ F('kp0930s','Κυλλήνη','Πόρος','09:30','11:00',[7],'2026-12-27','2027-04-25',[],LEV),
+ F('kp1630','Κυλλήνη','Πόρος','16:30','18:00',[1,2,3,4,5,6,7],'2026-12-01','2027-04-28',XMAS,LEV),
+ F('kp2100','Κυλλήνη','Πόρος','21:00','22:30',[1,2,3,4,5,6,7],'2026-12-01','2027-04-28',XMAS,LEV),
+ F('kp0815x','Κυλλήνη','Πόρος','08:15','09:45',[7],'2026-12-20','2026-12-20',[],LEV),
+ F('kp1200x','Κυλλήνη','Πόρος','12:00','13:30',[7],'2026-12-20','2026-12-20',[],LEV),
+ F('pk0545','Πόρος','Κυλλήνη','05:45','07:15',[1,2,3,4,5,6],'2026-12-01','2027-04-28',[...XMAS,'2026-12-26','2027-01-06','2027-03-15','2027-03-25'],LEV),
+ F('pk0730s','Πόρος','Κυλλήνη','07:30','09:00',[7],'2026-12-27','2027-04-25',[],LEV),
+ F('pk1415','Πόρος','Κυλλήνη','14:15','15:45',[1,2,3,4,5,6,7],'2026-12-01','2027-04-28',XMAS,LEV),
+ F('pk1845','Πόρος','Κυλλήνη','18:45','20:15',[1,2,3,4,5,6,7],'2026-12-01','2027-04-28',XMAS,LEV),
+ F('pk0545x','Πόρος','Κυλλήνη','05:45','07:15',[7],'2026-12-20','2026-12-20',[],LEV),
+ F('pk1000x','Πόρος','Κυλλήνη','10:00','11:30',[7],'2026-12-20','2026-12-20',[],LEV),
+ F('ps1300','Πάτρα','Σάμη','13:00','16:30',[1,2,3,4,5,6,7],'2026-12-01','2027-01-08',XMAS,LEV,'Ανδρέας Κάλβος'),
+ F('sp0830','Σάμη','Πάτρα','08:30','12:00',[1,2,3,4,5,6,7],'2026-12-01','2027-01-08',XMAS,LEV,'Ανδρέας Κάλβος'),
+ F('sp0445','Σάμη','Πάτρα','04:45','07:30',[1],'2026-12-01','2027-01-11',[],'Anek-Superfast'),
+ F('as1330','Αστακός','Σάμη','13:30','15:50',[1,2,3,4,5,6],'2026-12-01','2027-01-30',['2026-12-22','2026-12-23','2026-12-25','2027-01-01','2027-01-07'],ION),
+ F('as1830s','Αστακός','Σάμη','18:30','20:50',[7],'2026-12-01','2027-01-31',['2027-01-10'],ION),
+ F('sa1000','Σάμη','Αστακός','10:00','12:20',[1,2,3,4,5,6],'2026-12-01','2027-01-30',['2026-12-22','2026-12-23','2026-12-25','2027-01-01','2027-01-07'],ION),
+ F('sa1500s','Σάμη','Αστακός','15:00','17:20',[7],'2026-12-01','2027-01-31',['2027-01-10'],ION)];
+function newFerryDraft(){return {from:'',to:'',dep:'',arr:'',d1:true,d2:true,d3:true,d4:true,d5:true,d6:true,d7:true,dateFrom:'',dateTo:'',operator:'',vessel:'',skipDates:''}}
+const isIslandPort=p=>ISLAND_PORTS.some(x=>String(p||'').trim().startsWith(x));
+const ferryKind=f=>isIslandPort(f.to)&&!isIslandPort(f.from)?'arrival':isIslandPort(f.from)&&!isIslandPort(f.to)?'departure':'other';
+function ferryValidOn(f,iso){if(!iso)return true;if(f.dateFrom&&iso<f.dateFrom)return false;if(f.dateTo&&iso>f.dateTo)return false;if(Array.isArray(f.days)&&f.days.length&&!f.days.includes(wdIndex(iso)+1))return false;if(Array.isArray(f.skipDates)&&f.skipDates.includes(iso))return false;return true}
+const ferryLabel=f=>`${f.from} ${f.dep} → ${f.to} ${f.arr}${f.operator?' · '+f.operator:''}${f.vessel?' ('+f.vessel+')':''}`;
+const ferryDays=f=>{const d=Array.isArray(f.days)?f.days:[];if(d.length===7)return 'καθημερινά';return d.map(x=>WD[x-1]).join(', ')};
+function ferriesFor(kind,iso){return (S.settings.ferries||[]).filter(f=>ferryKind(f)===kind&&ferryValidOn(f,iso)).sort((a,b)=>(a.from+a.dep).localeCompare(b.from+b.dep))}
+const ferryById=id=>(S.settings.ferries||[]).find(f=>f.id===id);
+const ferryOk=(id,iso)=>!id||id==='other'||(!!ferryById(id)&&ferryValidOn(ferryById(id),iso));
+const DEFAULT_SETTINGS={orgUnit:'Π.Ε. Κεφαλληνίας & Ιθάκης · Δ/νση Αγροτικής Οικονομίας & Κτηνιατρικής',protocolEmail:'',ccEmails:'',defaultCapacity:6,minLeadDays:1,horizonDays:60,autoApprove:false,contactPhone:'',contactNote:'',logo:'',ferries:DEFAULT_FERRIES};
 const LS_KEY='kef-vehicles-v1', LS_TRADER='kef-trader-v1', SS_SESSION='kef-admin-session';
 const CFG=(typeof window.APP_CONFIG==='object'&&window.APP_CONFIG)||{};
 const SB_ERR={CAPACITY_EXCEEDED:'Οι θέσεις για την ημέρα αυτή μόλις συμπληρώθηκαν. Επιλέξτε άλλη ημέρα ή λιγότερα οχήματα.',BAD_DATE:'Η ημερομηνία είναι εκτός της περιόδου δήλωσης.',BAD_AFM:'Ο ΑΦΜ δεν είναι έγκυρος.',BAD_EMAIL:'Το email δεν είναι έγκυρο.',BAD_TRADER:'Τα στοιχεία εμπόρου δεν είναι έγκυρα.',BAD_VEHICLES:'Τα στοιχεία οχημάτων δεν είναι έγκυρα.',BAD_CODE:'Σφάλμα κωδικού αίτησης. Δοκιμάστε ξανά.',RATE_LIMIT:'Πολλές υποβολές από τον ίδιο ΑΦΜ μέσα σε 24 ώρες. Επικοινωνήστε με την Υπηρεσία.',NOT_FOUND:'Δεν βρέθηκε αίτηση με αυτά τα στοιχεία.',NOT_CANCELLABLE:'Η αίτηση δεν μπορεί πλέον να ακυρωθεί.',PAST:'Η ημερομηνία άφιξης έχει παρέλθει.'};
@@ -46,10 +71,12 @@ function sbMessage(e){const m=String(e?.message||e?.error||e||'');for(const k in
 /* ====================== κατάσταση ====================== */
 const S={mode:'connecting',settings:clone(DEFAULT_SETTINGS),capacity:{},requests:{},admins:{},usage:{},adminData:false,loaded:{settings:false,capacity:false,requests:false,admins:false},slow:false,
  ui:{view:'new',step:1,form:null,errors:{},calMonth:'',submitted:null,notify:null,busy:false,statusQ:{code:'',afm:''},statusResult:null,statusMsg:null,
-     admin:{tab:'overview',filter:{status:'all',q:'',from:'',to:''},calMonth:'',login:{u:'',p:''},setup:{u:'',name:'',p:'',p2:''},settingsDraft:null,routeDraft:{kind:'arrival',from:'',to:'',company:''},adminDraft:{u:'',name:'',p:''},bulk:{from:'',to:'',cap:'',note:'',days:[1,1,1,1,1,1,1]},stageEdit:null,modal:null,msg:null}},
+     admin:{tab:'overview',filter:{status:'all',q:'',from:'',to:''},calMonth:'',login:{u:'',p:''},setup:{u:'',name:'',p:'',p2:''},settingsDraft:null,ferryDraft:newFerryDraft(),adminDraft:{u:'',name:'',p:''},bulk:{from:'',to:'',cap:'',note:'',days:[1,1,1,1,1,1,1]},stageEdit:null,modal:null,msg:null}},
  session:null,clientId:uid()};
-function newVehicle(prev,date){return {id:uid(),plate:'',transporterCode:'',driverName:'',driverPhone:'',slaughterhouseCode:'',farmerName:'',farmCode:'',sheepGoats:'',lambsKids:'',arrRoute:prev?.arrRoute||'',arrTime:prev?.arrTime||'',depDate:prev?.depDate||date||'',depRoute:prev?.depRoute||'',depTime:prev?.depTime||''}}
+function newVehicle(prev,date){return {id:uid(),plate:'',trailer:false,trailerPlate:'',transporterCode:'',driverName:'',driverPhone:'',slaughterhouseCode:'',farmerName:'',farmCode:'',sheepGoats:'',lambsKids:'',arrFerryId:prev?.arrFerryId||'',arrRoute:prev?.arrRoute||'',arrTime:prev?.arrTime||'',depDate:prev?.depDate||date||'',depFerryId:prev?.depFerryId||'',depRoute:prev?.depRoute||'',depTime:prev?.depTime||''}}
 function newForm(){let tr={name:'',afm:'',email:'',phone:''};try{const s=localStorage.getItem(LS_TRADER);if(s)tr={...tr,...JSON.parse(s)}}catch(e){}return {date:'',count:1,trader:tr,vehicles:[newVehicle()],consent:false}}
+function applyFerry(v,side){const id=v[side+'FerryId'];if(id&&id!=='other'){const f=ferryById(id);if(f){v[side+'Route']=ferryLabel(f);v[side+'Time']=side==='arr'?f.arr:f.dep}}else if(!id){v[side+'Route']='';v[side+'Time']=''}}
+const plateLabel=v=>v.plate+(v.trailer&&v.trailerPlate?' + ρυμ. '+v.trailerPlate:'');
 const getPath=(o,p)=>p.split('.').reduce((a,k)=>a?.[k],o);
 function setPath(o,p,v){const ks=p.split('.');let t=o;for(let i=0;i<ks.length-1;i++){if(t[ks[i]]==null)t[ks[i]]={};t=t[ks[i]]}t[ks[ks.length-1]]=v}
 
@@ -82,7 +109,7 @@ const Store={
  /* ---- τοπικά (μία συσκευή) ---- */
  useLocal(){
   S.mode='local';let data={};try{data=JSON.parse(localStorage.getItem(LS_KEY)||'{}')}catch(e){}
-  S.settings={...clone(DEFAULT_SETTINGS),...(data.settings||{})};if(!Array.isArray(S.settings.routes)||!S.settings.routes.length)S.settings.routes=clone(DEFAULT_ROUTES);
+  S.settings={...clone(DEFAULT_SETTINGS),...(data.settings||{})};if(!Array.isArray(S.settings.ferries)||!S.settings.ferries.length)S.settings.ferries=clone(DEFAULT_FERRIES);
   S.capacity=data.capacity||{};S.requests=data.requests||{};S.admins=data.admins||{};
   for(const k in S.loaded)S.loaded[k]=true;S.adminData=true;onData();
  },
@@ -93,7 +120,7 @@ const Store={
   const slowT=setTimeout(()=>{if(Object.values(S.loaded).some(v=>!v)){S.slow=true;renderBanner()}},10000);
   const got=k=>{S.loaded[k]=true;if(Object.values(S.loaded).every(v=>v)){clearTimeout(slowT);S.slow=false}onData()};
   const onErr=k=>e=>{console.warn('db',k,e);S.loaded[k]=true;toast('Πρόβλημα σύνδεσης με τη βάση ('+(e?.code||'σφάλμα')+')','bad');onData()};
-  this.unsubs.push(db.doc('settings/general').onSnapshot(s=>{const d=s.exists?s.data():null;S.settings={...clone(DEFAULT_SETTINGS),...(d||{})};if(!Array.isArray(S.settings.routes)||!S.settings.routes.length)S.settings.routes=clone(DEFAULT_ROUTES);if(!s.metadata.fromCache||d)got('settings')},onErr('settings')));
+  this.unsubs.push(db.doc('settings/general').onSnapshot(s=>{const d=s.exists?s.data():null;S.settings={...clone(DEFAULT_SETTINGS),...(d||{})};if(!Array.isArray(S.settings.ferries)||!S.settings.ferries.length)S.settings.ferries=clone(DEFAULT_FERRIES);if(!s.metadata.fromCache||d)got('settings')},onErr('settings')));
   const coll=(name,key)=>this.unsubs.push(db.collection(name).onSnapshot(s=>{const m={};s.docs.forEach(d=>{if(d.exists)m[d.id]=d.data()});S[key]=m;if(!s.metadata.fromCache||s.size)got(key)},onErr(key)));
   coll('capacity','capacity');coll('requests','requests');coll('admins','admins');
   renderBanner();
@@ -113,7 +140,7 @@ const Store={
   const sb=this.sb;const from=addDays(today(),-1),to=addDays(maxDate(),40);
   const [s,c,u]=await Promise.all([sb.rpc('public_settings'),sb.from('capacity').select('*').gte('date',from).lte('date',to),sb.rpc('get_usage',{p_from:from,p_to:to})]);
   if(s.error)throw s.error;if(c.error)throw c.error;if(u.error)throw u.error;
-  S.settings={...clone(DEFAULT_SETTINGS),...(s.data||{})};if(!Array.isArray(S.settings.routes)||!S.settings.routes.length)S.settings.routes=clone(DEFAULT_ROUTES);
+  S.settings={...clone(DEFAULT_SETTINGS),...(s.data||{})};if(!Array.isArray(S.settings.ferries)||!S.settings.ferries.length)S.settings.ferries=clone(DEFAULT_FERRIES);
   const cm={};(c.data||[]).forEach(r=>{const d=capRowToDoc(r);cm[d.date]=d});S.capacity=cm;
   const um={};(u.data||[]).forEach(r=>{um[String(r.date).slice(0,10)]=num(r.used)});S.usage=um;
   S.loaded.settings=true;S.loaded.capacity=true;onData();
@@ -188,7 +215,6 @@ function setSession(s){S.session=s;try{if(s)sessionStorage.setItem(SS_SESSION,JS
 const adminName=()=>session()?.name||session()?.u||'διαχειριστής';
 
 /* ====================== κείμενα ====================== */
-function routeLabel(r){return r?`${r.from} → ${r.to}${r.company?' ('+r.company+')':''}`:''}
 function vehicleTotal(v){return num(v.sheepGoats)+num(v.lambsKids)}
 function reqTotals(vs){return vs.reduce((a,v)=>({vehicles:a.vehicles+1,sheepGoats:a.sheepGoats+num(v.sheepGoats),lambsKids:a.lambsKids+num(v.lambsKids),animals:a.animals+vehicleTotal(v)}),{vehicles:0,sheepGoats:0,lambsKids:0,animals:0})}
 function protocolSubject(r){return `Δήλωση άφιξης οχήματος μεταφοράς ζώντων ζώων – ${r.code} – ${fmtD(r.arrivalDate)}`}
@@ -198,7 +224,7 @@ function protocolBody(r){
  L.push(`Αριθμός αίτησης: ${r.code}`,`Κατάσταση: ${STATUS[r.status]?.l||r.status}`,`Ημερομηνία άφιξης στο νησί: ${fmtD(r.arrivalDate)} (${fmtDL(r.arrivalDate)})`,'');
  L.push('ΣΤΟΙΧΕΙΑ ΕΜΠΟΡΟΥ',`Επωνυμία: ${t.name||''}`,`ΑΦΜ: ${t.afm||''}`,`Email: ${t.email||''}`,`Τηλέφωνο: ${t.phone||''}`,'');
  L.push(`ΟΧΗΜΑΤΑ (${(r.vehicles||[]).length})`);
- (r.vehicles||[]).forEach((v,i)=>{L.push(`${i+1}. Αρ. κυκλοφορίας: ${v.plate||'—'} | Κωδικός μεταφορέα: ${v.transporterCode||'—'}`,`   Οδηγός: ${v.driverName||'—'} (κιν. ${v.driverPhone||'—'})`,`   Κωδικός σφαγείου: ${v.slaughterhouseCode||'—'}`,`   Κτηνοτρόφος παραλαβής: ${v.farmerName||'—'} | Κωδικός εκτροφής: ${v.farmCode||'—'}`,`   Ζώα: πρόβατα/αίγες ${num(v.sheepGoats)}, αρνιά/ερίφια ${num(v.lambsKids)}, σύνολο ${vehicleTotal(v)}`,`   Άφιξη: ${v.arrRoute||'—'} ${v.arrTime||''}`.trimEnd(),`   Αναχώρηση: ${fmtD(v.depDate)} ${v.depRoute||'—'} ${v.depTime||''}`.trimEnd())});
+ (r.vehicles||[]).forEach((v,i)=>{L.push(`${i+1}. Αρ. κυκλοφορίας: ${v.plate||'—'}${v.trailer&&v.trailerPlate?' | Ρυμουλκούμενο: '+v.trailerPlate:''} | Κωδικός μεταφορέα: ${v.transporterCode||'—'}`,`   Οδηγός: ${v.driverName||'—'} (κιν. ${v.driverPhone||'—'})`,`   Κωδικός σφαγείου: ${v.slaughterhouseCode||'—'}`,`   Κτηνοτρόφος παραλαβής: ${v.farmerName||'—'} | Κωδικός εκτροφής: ${v.farmCode||'—'}`,`   Ζώα: πρόβατα/αίγες ${num(v.sheepGoats)}, αρνιά/ερίφια ${num(v.lambsKids)}, σύνολο ${vehicleTotal(v)}`,`   Άφιξη: ${v.arrRoute||'—'} ${v.arrTime||''}`.trimEnd(),`   Αναχώρηση: ${fmtD(v.depDate)} ${v.depRoute||'—'} ${v.depTime||''}`.trimEnd())});
  const tt=r.totals&&r.totals.animals!=null?r.totals:reqTotals(r.vehicles||[]);
  L.push('',`ΣΥΝΟΛΟ ΖΩΩΝ: ${tt.animals} (πρόβατα/αίγες ${tt.sheepGoats}, αρνιά/ερίφια ${tt.lambsKids})`,'',`Υποβλήθηκε: ${fmtDT(r.createdAt)} μέσω της ηλεκτρονικής υπηρεσίας δήλωσης οχημάτων.`);
  return L.join('\n')
@@ -213,7 +239,7 @@ function validateStep(step){
  const f=S.ui.form,E={};
  if(step===1){if(!f.date)E['date']='Επιλέξτε ημερομηνία άφιξης.';else if(dayState(f.date)==='off')E['date']='Η ημερομηνία είναι εκτός της περιόδου δήλωσης.';else if(freeFor(f.date)<=0)E['date']='Δεν υπάρχουν διαθέσιμες θέσεις την ημέρα αυτή.';else if(f.count>freeFor(f.date))E['count']=`Διαθέσιμες θέσεις: ${freeFor(f.date)}.`}
  if(step===2){const t=f.trader;if(!t.name.trim())E['form.trader.name']='Συμπληρώστε την επωνυμία.';if(!validAFM(t.afm.trim()))E['form.trader.afm']='Ο ΑΦΜ πρέπει να έχει 9 ψηφία και να είναι έγκυρος.';if(!validEmail(t.email.trim()))E['form.trader.email']='Συμπληρώστε έγκυρο email.';if(!validPhone(t.phone.trim()))E['form.trader.phone']='Συμπληρώστε έγκυρο τηλέφωνο (10 ψηφία).'}
- if(step===3){f.vehicles.forEach((v,i)=>{const p=`form.vehicles.${i}.`;if(!v.plate.trim())E[p+'plate']='Υποχρεωτικό.';if(!v.transporterCode.trim())E[p+'transporterCode']='Υποχρεωτικό.';if(!v.driverName.trim())E[p+'driverName']='Υποχρεωτικό.';if(!validPhone(v.driverPhone.trim()))E[p+'driverPhone']='Έγκυρο κινητό (10 ψηφία).';if(!v.slaughterhouseCode.trim())E[p+'slaughterhouseCode']='Υποχρεωτικό.';if(!v.farmerName.trim())E[p+'farmerName']='Υποχρεωτικό.';if(!v.farmCode.trim())E[p+'farmCode']='Υποχρεωτικό.';if(vehicleTotal(v)<=0)E[p+'sheepGoats']='Δηλώστε τουλάχιστον ένα ζώο.';if(!v.arrRoute)E[p+'arrRoute']='Επιλέξτε δρομολόγιο.';if(!v.arrTime)E[p+'arrTime']='Ώρα.';if(!v.depDate)E[p+'depDate']='Ημερομηνία.';else if(v.depDate<f.date)E[p+'depDate']='Πριν την άφιξη.';if(!v.depRoute)E[p+'depRoute']='Επιλέξτε δρομολόγιο.';if(!v.depTime)E[p+'depTime']='Ώρα.'});if(f.vehicles.length>freeFor(f.date))E['_veh']=`Διαθέσιμες θέσεις για ${fmtD(f.date)}: ${freeFor(f.date)}. Αφαιρέστε οχήματα ή αλλάξτε ημερομηνία.`}
+ if(step===3){f.vehicles.forEach((v,i)=>{const p=`form.vehicles.${i}.`;if(!v.plate.trim())E[p+'plate']='Υποχρεωτικό.';if(v.trailer&&!String(v.trailerPlate||'').trim())E[p+'trailerPlate']='Πινακίδα ρυμουλκούμενου.';if(!v.transporterCode.trim())E[p+'transporterCode']='Υποχρεωτικό.';if(!v.driverName.trim())E[p+'driverName']='Υποχρεωτικό.';if(!validPhone(v.driverPhone.trim()))E[p+'driverPhone']='Έγκυρο κινητό (10 ψηφία).';if(!v.slaughterhouseCode.trim())E[p+'slaughterhouseCode']='Υποχρεωτικό.';if(!v.farmerName.trim())E[p+'farmerName']='Υποχρεωτικό.';if(!v.farmCode.trim())E[p+'farmCode']='Υποχρεωτικό.';if(vehicleTotal(v)<=0)E[p+'sheepGoats']='Δηλώστε τουλάχιστον ένα ζώο.';if(!v.arrFerryId)E[p+'arrFerryId']='Επιλέξτε δρομολόγιο.';else if(v.arrFerryId==='other'){if(!String(v.arrRoute||'').trim())E[p+'arrRoute']='Περιγράψτε το δρομολόγιο.';if(!v.arrTime)E[p+'arrTime']='Ώρα.'}else if(!ferryOk(v.arrFerryId,f.date))E[p+'arrFerryId']='Το δρομολόγιο δεν εκτελείται την ημέρα αυτή.';if(!v.depDate)E[p+'depDate']='Ημερομηνία.';else if(v.depDate<f.date)E[p+'depDate']='Πριν την άφιξη.';if(!v.depFerryId)E[p+'depFerryId']='Επιλέξτε δρομολόγιο.';else if(v.depFerryId==='other'){if(!String(v.depRoute||'').trim())E[p+'depRoute']='Περιγράψτε το δρομολόγιο.';if(!v.depTime)E[p+'depTime']='Ώρα.'}else if(v.depDate&&!ferryOk(v.depFerryId,v.depDate))E[p+'depFerryId']='Το δρομολόγιο δεν εκτελείται την ημέρα αυτή.'});if(f.vehicles.length>freeFor(f.date))E['_veh']=`Διαθέσιμες θέσεις για ${fmtD(f.date)}: ${freeFor(f.date)}. Αφαιρέστε οχήματα ή αλλάξτε ημερομηνία.`}
  if(step===4){if(!f.consent)E['consent']='Απαιτείται η επιβεβαίωση.'}
  S.ui.errors=E;return Object.keys(E).length===0
 }

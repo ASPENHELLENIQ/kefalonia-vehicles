@@ -14,7 +14,6 @@ function renderBrand(){
  const parts=String(s.orgUnit||DEFAULT_SETTINGS.orgUnit).split(' · ');$('#brandUnit').innerHTML=`<b>${esc(parts[0])}</b>${parts.length>1?`<span>${esc(parts.slice(1).join(' · '))}</span>`:''}`;
  $('#footOrg').textContent=s.orgUnit||DEFAULT_SETTINGS.orgUnit;
  $('#footContact').textContent=[s.contactPhone?'Τηλ. '+s.contactPhone:'',s.contactNote||'',s.protocolEmail||''].filter(Boolean).join(' · ')||'—';
- $('#footOp').textContent=s.operatorName?'Λειτουργία: '+s.operatorName:'';
 }
 function renderBanner(){
  const b=$('#modeBanner');
@@ -54,11 +53,12 @@ function renderStrip(){
   h+=`<button type="button" class="chip ${st}${sel?' selected':''}" data-action="pickDate" data-date="${d}" ${dis?'aria-disabled="true"':''}><span class="d">${WD[wdIndex(d)]}</span><span class="dd">${fmtD(d).slice(0,5)}</span><span class="f">${dayLabel(d)}</span></button>`}
  el.innerHTML=h;
 }
+function optionsHtml(options,v){const one=o=>`<option value="${esc(o.v)}" ${String(v)===String(o.v)?'selected':''}>${esc(o.l)}</option>`;if(!options.some(o=>o.g))return options.map(one).join('');let h='',g=null,open=false;for(const o of options){if(!o.g){if(open){h+='</optgroup>';open=false;g=null}h+=one(o);continue}if(o.g!==g){if(open)h+='</optgroup>';h+=`<optgroup label="${esc(o.g)}">`;open=true;g=o.g}h+=one(o)}if(open)h+='</optgroup>';return h}
 function fieldHtml(path,label,opts={}){
  const v=getPath(S.ui,path)??'';const err=S.ui.errors[path];const id='f_'+path.replace(/\./g,'_');
  const attrs=`id="${id}" data-bind="${path}" ${opts.type==='textarea'?'':`type="${opts.type||'text'}"`} ${opts.inputmode?`inputmode="${opts.inputmode}"`:''} ${opts.autocomplete?`autocomplete="${opts.autocomplete}"`:''} ${opts.placeholder?`placeholder="${esc(opts.placeholder)}"`:''} ${opts.min!=null?`min="${opts.min}"`:''} ${opts.max!=null?`max="${opts.max}"`:''} ${opts.maxlength?`maxlength="${opts.maxlength}"`:''} ${opts.required?'required aria-required="true"':''} ${err?'aria-invalid="true"':''}`;
  let ctrl;
- if(opts.type==='select')ctrl=`<select ${attrs}><option value="">${esc(opts.placeholder||'Επιλέξτε…')}</option>${(opts.options||[]).map(o=>`<option value="${esc(o.v)}" ${String(v)===String(o.v)?'selected':''}>${esc(o.l)}</option>`).join('')}</select>`;
+ if(opts.type==='select')ctrl=`<select ${attrs}><option value="">${esc(opts.placeholder||'Επιλέξτε…')}</option>${optionsHtml(opts.options||[],v)}</select>`;
  else if(opts.type==='textarea')ctrl=`<textarea ${attrs}>${esc(v)}</textarea>`;
  else ctrl=`<input ${attrs} value="${esc(v)}">`;
  return `<div class="field${err?' invalid':''}"><label for="${id}">${esc(label)}</label>${opts.hint?`<span class="hint">${esc(opts.hint)}</span>`:''}${err?`<span class="err">${esc(err)}</span>`:''}${ctrl}</div>`
@@ -91,22 +91,28 @@ function renderStep2(){
  <div class="grid2">${fieldHtml('form.trader.name','Επωνυμία εμπόρου',{required:true,autocomplete:'organization',placeholder:'π.χ. Εμπορία Ζώων Α.Ε.'})}${fieldHtml('form.trader.afm','ΑΦΜ',{required:true,inputmode:'numeric',maxlength:9,hint:'9 ψηφία'})}${fieldHtml('form.trader.email','Email',{required:true,type:'email',autocomplete:'email',hint:'Εδώ θα λάβετε την επιβεβαίωση.'})}${fieldHtml('form.trader.phone','Τηλέφωνο',{required:true,type:'tel',inputmode:'tel',autocomplete:'tel',hint:'Κινητό ή σταθερό, 10 ψηφία'})}</div>
  <div class="wiz-foot"><button type="button" class="btn secondary" data-action="back">${ICON.arrowL} Πίσω</button><button type="button" class="btn" data-action="next">Συνέχεια ${ICON.arrowR}</button></div>`
 }
-function routeOptions(kind){return (S.settings.routes||[]).filter(r=>r.kind===kind).map(r=>({v:routeLabel(r),l:routeLabel(r)}))}
+function ferryOptions(kind,iso){const list=ferriesFor(kind,iso).map(f=>({v:f.id,l:`${f.from} ${f.dep} → ${f.to} ${f.arr}${f.operator?' · '+f.operator:''}${f.vessel?' ('+f.vessel+')':''}`,g:'Από '+f.from}));list.push({v:'other',l:'Άλλο δρομολόγιο / δεν το βρίσκω στη λίστα'});return list}
+function ferryHint(kind,iso){const n=ferriesFor(kind,iso).length;if(!iso)return 'Επιλέξτε πρώτα ημερομηνία.';return n?`${n} δρομολόγι${n===1?'ο':'α'} για ${fmtD(iso)} (${fmtDL(iso).split(' ')[0]}).`:`Δεν υπάρχει καταχωρημένο δρομολόγιο για ${fmtD(iso)} — επιλέξτε «Άλλο δρομολόγιο».`}
+function manualFerryHtml(p,side,v){const man=v[side+'FerryId']==='other';return `<div class="ferry-manual" id="${side}man_${p.match(/\d+/)[0]}" ${man?'':'hidden'}><div class="grid2">${fieldHtml(p+side+'Route',side==='arr'?'Περιγραφή δρομολογίου άφιξης':'Περιγραφή δρομολογίου αναχώρησης',{placeholder:'π.χ. Κυλλήνη → Πόρος, Levante',autocomplete:'off'})}${fieldHtml(p+side+'Time',side==='arr'?'Ώρα άφιξης πλοίου':'Ώρα αναχώρησης πλοίου',{type:'time'})}</div></div>`}
 function renderVehicle(v,i){
  const p=`form.vehicles.${i}.`;const n=S.ui.form.vehicles.length;
  return `<div class="veh" id="veh_${i}"><div class="veh-h"><h3>Όχημα ${i+1}</h3>${n>1?`<button type="button" class="btn ghost sm" data-action="removeVehicle" data-idx="${i}">${ICON.trash} Αφαίρεση</button>`:''}</div><div class="veh-b">
- <div class="grid2">${fieldHtml(p+'plate','Αριθμός κυκλοφορίας',{required:true,placeholder:'π.χ. ΚΕΖ 1234',autocomplete:'off'})}${fieldHtml(p+'transporterCode','Κωδικός μεταφορέα',{required:true,autocomplete:'off'})}${fieldHtml(p+'driverName','Ονοματεπώνυμο οδηγού',{required:true,autocomplete:'off'})}${fieldHtml(p+'driverPhone','Κινητό οδηγού',{required:true,type:'tel',inputmode:'tel',autocomplete:'off'})}${fieldHtml(p+'slaughterhouseCode','Κωδικός σφαγείου',{required:true,autocomplete:'off'})}</div>
+ <div class="grid2">${fieldHtml(p+'plate','Αριθμός κυκλοφορίας',{required:true,placeholder:'π.χ. ΚΕΖ 1234',autocomplete:'off'})}<div class="check trailer-add"><input type="checkbox" id="f_${p.replace(/\./g,'_')}trailer" data-bind="${p}trailer" ${v.trailer?'checked':''}><label for="f_${p.replace(/\./g,'_')}trailer">Το όχημα έχει ρυμουλκούμενο</label></div></div>
+ <div id="trl_${i}" ${v.trailer?'':'hidden'}><div class="grid2">${fieldHtml(p+'trailerPlate','Πινακίδα ρυμουλκούμενου',{placeholder:'π.χ. ΡΥΜ 123',autocomplete:'off'})}</div></div>
+ <div class="grid2">${fieldHtml(p+'transporterCode','Κωδικός μεταφορέα',{required:true,autocomplete:'off'})}${fieldHtml(p+'driverName','Ονοματεπώνυμο οδηγού',{required:true,autocomplete:'off'})}${fieldHtml(p+'driverPhone','Κινητό οδηγού',{required:true,type:'tel',inputmode:'tel',autocomplete:'off'})}${fieldHtml(p+'slaughterhouseCode','Κωδικός σφαγείου',{required:true,autocomplete:'off'})}</div>
  <div class="veh-sec">Παραλαβή ζώων</div>
  <div class="grid2">${fieldHtml(p+'farmerName','Όνομα κτηνοτρόφου',{required:true,autocomplete:'off'})}${fieldHtml(p+'farmCode','Κωδικός εκτροφής',{required:true,autocomplete:'off'})}${fieldHtml(p+'sheepGoats','Πρόβατα / Αίγες (αριθμός)',{type:'number',inputmode:'numeric',min:0,placeholder:'0'})}${fieldHtml(p+'lambsKids','Αρνιά / Ερίφια (αριθμός)',{type:'number',inputmode:'numeric',min:0,placeholder:'0'})}</div>
  <div class="total"><span>Σύνολο ζώων οχήματος</span><b id="tot_${i}" class="num">${vehicleTotal(v)}</b></div>
  <div class="veh-sec">Άφιξη στο νησί · ${esc(fmtD(S.ui.form.date))}</div>
- <div class="grid2">${fieldHtml(p+'arrRoute','Δρομολόγιο άφιξης',{type:'select',required:true,options:routeOptions('arrival')})}${fieldHtml(p+'arrTime','Ώρα άφιξης πλοίου',{type:'time',required:true})}</div>
+ <div class="grid1">${fieldHtml(p+'arrFerryId','Δρομολόγιο πλοίου άφιξης',{type:'select',required:true,options:ferryOptions('arrival',S.ui.form.date),hint:ferryHint('arrival',S.ui.form.date)})}</div>
+ ${manualFerryHtml(p,'arr',v)}
  <div class="veh-sec">Αναχώρηση από το νησί</div>
- <div class="grid3">${fieldHtml(p+'depDate','Ημερομηνία',{type:'date',required:true,min:S.ui.form.date})}${fieldHtml(p+'depRoute','Δρομολόγιο αναχώρησης',{type:'select',required:true,options:routeOptions('departure')})}${fieldHtml(p+'depTime','Ώρα αναχώρησης',{type:'time',required:true})}</div>
+ <div class="grid2">${fieldHtml(p+'depDate','Ημερομηνία αναχώρησης',{type:'date',required:true,min:S.ui.form.date})}${fieldHtml(p+'depFerryId','Δρομολόγιο πλοίου αναχώρησης',{type:'select',required:true,options:ferryOptions('departure',v.depDate),hint:ferryHint('departure',v.depDate)})}</div>
+ ${manualFerryHtml(p,'dep',v)}
  </div></div>`
 }
 function renderStep3(){
- const f=S.ui.form;f.vehicles.forEach(v=>{if(!v.depDate)v.depDate=f.date});
+ const f=S.ui.form;f.vehicles.forEach(v=>{if(!v.depDate||v.depDate<f.date)v.depDate=f.date;if(!ferryOk(v.arrFerryId,f.date)){v.arrFerryId='';v.arrRoute='';v.arrTime=''}if(!ferryOk(v.depFerryId,v.depDate)){v.depFerryId='';v.depRoute='';v.depTime=''}});
  return `<div class="wiz-h"><h2>Οχήματα και ζώα</h2><p class="muted" id="vehFree">Θέσεις για ${esc(fmtD(f.date))}: ${f.vehicles.length} από ${freeFor(f.date)} διαθέσιμες</p></div>
  ${S.ui.errors._veh?`<p class="notice bad" style="margin-bottom:14px">${esc(S.ui.errors._veh)}</p>`:''}
  <div class="stack">${f.vehicles.map(renderVehicle).join('')}</div>
@@ -114,7 +120,7 @@ function renderStep3(){
  <div class="total" style="margin-top:16px"><span>Σύνολο ζώων αίτησης (${f.vehicles.length} ${f.vehicles.length===1?'όχημα':'οχήματα'})</span><b id="totAll" class="num">${reqTotals(f.vehicles).animals}</b></div>
  <div class="wiz-foot"><button type="button" class="btn secondary" data-action="back">${ICON.arrowL} Πίσω</button><button type="button" class="btn" data-action="next">Έλεγχος ${ICON.arrowR}</button></div>`
 }
-function reviewTable(vs){return `<div class="tbl-wrap"><table><thead><tr><th>#</th><th>Όχημα / οδηγός</th><th>Σφαγείο · εκτροφή</th><th>Ζώα</th><th>Άφιξη</th><th>Αναχώρηση</th></tr></thead><tbody>${vs.map((v,i)=>`<tr><td>${i+1}</td><td><b>${esc(v.plate)}</b><br><span class="small">${esc(v.transporterCode)}</span><br><span class="small">${esc(v.driverName)} · ${esc(v.driverPhone)}</span></td><td><span class="small">Σφαγείο ${esc(v.slaughterhouseCode)}</span><br><span class="small">${esc(v.farmerName)} · ${esc(v.farmCode)}</span></td><td class="num"><b>${vehicleTotal(v)}</b><br><span class="small">${num(v.sheepGoats)} πρόβ./αίγες<br>${num(v.lambsKids)} αρνιά/ερίφια</span></td><td class="small">${esc(v.arrRoute)}<br>${esc(v.arrTime)}</td><td class="small">${esc(fmtD(v.depDate))}<br>${esc(v.depRoute)}<br>${esc(v.depTime)}</td></tr>`).join('')}</tbody></table></div>`}
+function reviewTable(vs){return `<div class="tbl-wrap"><table><thead><tr><th>#</th><th>Όχημα / οδηγός</th><th>Σφαγείο · εκτροφή</th><th>Ζώα</th><th>Άφιξη</th><th>Αναχώρηση</th></tr></thead><tbody>${vs.map((v,i)=>`<tr><td>${i+1}</td><td><b>${esc(v.plate)}</b>${v.trailer&&v.trailerPlate?`<br><span class="small">Ρυμουλκούμενο ${esc(v.trailerPlate)}</span>`:''}<br><span class="small">${esc(v.transporterCode)}</span><br><span class="small">${esc(v.driverName)} · ${esc(v.driverPhone)}</span></td><td><span class="small">Σφαγείο ${esc(v.slaughterhouseCode)}</span><br><span class="small">${esc(v.farmerName)} · ${esc(v.farmCode)}</span></td><td class="num"><b>${vehicleTotal(v)}</b><br><span class="small">${num(v.sheepGoats)} πρόβ./αίγες<br>${num(v.lambsKids)} αρνιά/ερίφια</span></td><td class="small">${esc(v.arrRoute)}<br>${esc(v.arrTime)}</td><td class="small">${esc(fmtD(v.depDate))}<br>${esc(v.depRoute)}<br>${esc(v.depTime)}</td></tr>`).join('')}</tbody></table></div>`}
 function renderStep4(){
  const f=S.ui.form;const t=reqTotals(f.vehicles);
  return `<div class="wiz-h"><h2>Έλεγχος και υποβολή</h2><p class="muted">Ελέγξτε τα στοιχεία. Μετά την υποβολή θα λάβετε κωδικό αίτησης.</p></div>
@@ -148,7 +154,7 @@ async function submitRequest(){
   if(!locked&&S.mode==='db'){await sleep(500)}
   if(used+f.vehicles.length>cap){S.ui.errors._submit=`Οι θέσεις για ${fmtD(f.date)} μόλις συμπληρώθηκαν (διαθέσιμες: ${Math.max(0,cap-used)}). Επιλέξτε άλλη ημέρα ή λιγότερα οχήματα.`;S.ui.busy=false;renderNew();return}
   const now=new Date().toISOString();const code=makeCode(f.date);
-  const vehicles=f.vehicles.map(v=>({...clone(v),plate:v.plate.trim().toUpperCase(),sheepGoats:num(v.sheepGoats),lambsKids:num(v.lambsKids),total:vehicleTotal(v),stages:{arrival:{done:false,at:'',ref:'',by:''},loading:{done:false,at:'',ref:'',by:''},departure:{done:false,at:'',ref:'',by:''}}}));
+  f.vehicles.forEach(v=>{applyFerry(v,'arr');applyFerry(v,'dep')});const vehicles=f.vehicles.map(v=>({...clone(v),plate:v.plate.trim().toUpperCase(),trailerPlate:v.trailer?String(v.trailerPlate||'').trim().toUpperCase():'',trailer:!!(v.trailer&&String(v.trailerPlate||'').trim()),sheepGoats:num(v.sheepGoats),lambsKids:num(v.lambsKids),total:vehicleTotal(v),stages:{arrival:{done:false,at:'',ref:'',by:''},loading:{done:false,at:'',ref:'',by:''},departure:{done:false,at:'',ref:'',by:''}}}));
   const auto=!!S.settings.autoApprove;
   let req={code,createdAt:now,updatedAt:now,status:auto?'approved':'submitted',arrivalDate:f.date,trader:{name:f.trader.name.trim(),afm:f.trader.afm.trim(),email:f.trader.email.trim(),phone:f.trader.phone.trim()},vehicles,totals:reqTotals(vehicles),history:[{at:now,by:'έμπορος',action:'Υποβολή αίτησης',note:''}].concat(auto?[{at:now,by:'σύστημα',action:'Αυτόματη έγκριση',note:'Υπήρχαν διαθέσιμες θέσεις'}]:[]),adminNote:'',rejectReason:'',protocolEmail:{status:'pending',sentAt:'',by:''},source:'web',demo:false};
   let ok;
@@ -172,7 +178,7 @@ function renderStatus(){
  if(r){const st=STATUS[r.status];const cancellable=['submitted','approved'].includes(r.status)&&r.arrivalDate>=today();
   h+=`<div class="card" style="margin-top:16px"><div class="card-body stack"><div class="row between"><div><span class="tiny muted">Αίτηση</span><h2 style="font-size:24px">${esc(r.code)}</h2></div><span class="tag ${st.c}">${st.l}</span></div>
   <dl class="kv"><dt>Άφιξη στο νησί</dt><dd>${esc(fmtDL(r.arrivalDate))}</dd><dt>Έμπορος</dt><dd>${esc(r.trader.name)} · ΑΦΜ ${esc(r.trader.afm)}</dd><dt>Οχήματα / ζώα</dt><dd>${r.vehicles.length} / ${r.totals?.animals||0}</dd><dt>Υποβλήθηκε</dt><dd>${esc(fmtDT(r.createdAt))}</dd>${r.rejectReason?`<dt>Αιτιολογία</dt><dd>${esc(r.rejectReason)}</dd>`:''}${r.adminNote?`<dt>Σημείωση Υπηρεσίας</dt><dd>${esc(r.adminNote)}</dd>`:''}</dl>
-  <div class="stack">${r.vehicles.map((v,i)=>`<div class="vcard"><div class="vcard-h"><b>Όχημα ${i+1} · ${esc(v.plate)}</b><span class="small muted">${esc(v.driverName)} · ${esc(v.driverPhone)}</span></div><dl class="kv"><dt>Άφιξη</dt><dd>${esc(v.arrRoute)} · ${esc(v.arrTime)}</dd><dt>Αναχώρηση</dt><dd>${esc(fmtD(v.depDate))} · ${esc(v.depRoute)} · ${esc(v.depTime)}</dd><dt>Ζώα</dt><dd>${vehicleTotal(v)} (${num(v.sheepGoats)} πρόβατα/αίγες, ${num(v.lambsKids)} αρνιά/ερίφια)</dd></dl><div class="stages">${STAGES.map(s=>{const g=v.stages?.[s.k]||{};return `<div class="stage ${g.done?'done':''}"><span class="m">${g.done?ICON.check:''}</span><span>${s.l}${g.done?`<small>${esc(fmtDT(g.at))}${g.ref?' · '+esc(s.s)+' '+esc(g.ref):''}</small>`:'<small>Εκκρεμεί</small>'}</span></div>`}).join('')}</div></div>`).join('')}</div>
+  <div class="stack">${r.vehicles.map((v,i)=>`<div class="vcard"><div class="vcard-h"><b>Όχημα ${i+1} · ${esc(plateLabel(v))}</b><span class="small muted">${esc(v.driverName)} · ${esc(v.driverPhone)}</span></div><dl class="kv"><dt>Άφιξη</dt><dd>${esc(v.arrRoute)} · ${esc(v.arrTime)}</dd><dt>Αναχώρηση</dt><dd>${esc(fmtD(v.depDate))} · ${esc(v.depRoute)} · ${esc(v.depTime)}</dd><dt>Ζώα</dt><dd>${vehicleTotal(v)} (${num(v.sheepGoats)} πρόβατα/αίγες, ${num(v.lambsKids)} αρνιά/ερίφια)</dd></dl><div class="stages">${STAGES.map(s=>{const g=v.stages?.[s.k]||{};return `<div class="stage ${g.done?'done':''}"><span class="m">${g.done?ICON.check:''}</span><span>${s.l}${g.done?`<small>${esc(fmtDT(g.at))}${g.ref?' · '+esc(s.s)+' '+esc(g.ref):''}</small>`:'<small>Εκκρεμεί</small>'}</span></div>`}).join('')}</div></div>`).join('')}</div>
   ${cancellable?`<div class="row end"><button type="button" class="btn danger" data-action="cancelOwn" data-code="${esc(r.code)}" data-afm="${esc(r.trader.afm)}">Ακύρωση αίτησης</button></div>`:''}</div></div>`}
  $('#statusWrap').innerHTML=h;
 }
