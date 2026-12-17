@@ -1,3 +1,4 @@
+import os
 import asyncio, json, sys, datetime
 from playwright.async_api import async_playwright
 
@@ -22,6 +23,15 @@ async def pick_ferry(page, i, side, force_other=False):
     await page.fill(f'#f_form_vehicles_{i}_{side}Route', 'Κυλλήνη → Πόρος (χειροκίνητα)')
     await page.fill(f'#f_form_vehicles_{i}_{side}Time', '08:00' if side == 'arr' else '18:00')
     return 'other'
+
+async def sign(page):
+    sb = page.locator('#sigBox'); await sb.scroll_into_view_if_needed(); await page.wait_for_timeout(200)
+    box = await page.locator('#sigCanvas').bounding_box()
+    x0, y0 = box['x'] + 40, box['y'] + box['height'] / 2
+    await page.mouse.move(x0, y0); await page.mouse.down()
+    for i in range(1, 14):
+        await page.mouse.move(x0 + i * 14, y0 + (12 if i % 2 else -12), steps=2)
+    await page.mouse.up(); await page.wait_for_timeout(150)
 
 async def main():
     afm = valid_afm()
@@ -128,6 +138,7 @@ async def main():
             await page.dispatch_event(f'#f_form_vehicles_{i}_depDate', 'change')
             d = await pick_ferry(page, i, 'dep')
             print('vehicle', i, 'ferries', a, d)
+            await page.set_input_files(f'#decl_{i} input[type=file]', os.path.join(os.path.dirname(os.path.abspath(__file__)),'fx-dilosi.pdf') if i == 0 else os.path.join(os.path.dirname(os.path.abspath(__file__)),'fx-dilosi.jpg')); await page.wait_for_timeout(500)
         assert await page.locator('#arrman_1').is_visible() and await page.locator('#arrman_0').is_hidden(), 'manual ferry block visibility wrong'
         tot = await page.locator('#tot_0').inner_text()
         tall = await page.locator('#totAll').inner_text()
@@ -141,6 +152,8 @@ async def main():
         assert 'Ρυμουλκούμενο ΡΥΜ 555' in rev, 'trailer missing in review'
         assert 'χειροκίνητα' in rev and '→' in rev, 'ferry labels missing in review'
         print('review ok (trailer + ferries)')
+        await sign(page)
+        await page.click('[data-action=sigTab][data-tab=stamp]'); await page.set_input_files('#stampPane input[type=file]', os.path.join(os.path.dirname(os.path.abspath(__file__)),'fx-sfragida.png')); await page.wait_for_timeout(500)
         # submit without consent → error
         await page.click('[data-action=submit]')
         await page.wait_for_timeout(300)

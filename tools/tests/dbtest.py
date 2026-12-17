@@ -1,3 +1,4 @@
+import os
 import asyncio, json, datetime
 from playwright.async_api import async_playwright
 URL='file:///home/claude/test/app-local/index.html'
@@ -12,6 +13,15 @@ async def pick_ferry(page, i, side, force_other=False):
     await page.fill(f'#f_form_vehicles_{i}_{side}Route', 'Κυλλήνη → Πόρος (χειροκίνητα)')
     await page.fill(f'#f_form_vehicles_{i}_{side}Time', '08:00' if side == 'arr' else '18:00')
     return 'other'
+
+async def sign(page):
+    sb = page.locator('#sigBox'); await sb.scroll_into_view_if_needed(); await page.wait_for_timeout(200)
+    box = await page.locator('#sigCanvas').bounding_box()
+    x0, y0 = box['x'] + 40, box['y'] + box['height'] / 2
+    await page.mouse.move(x0, y0); await page.mouse.down()
+    for i in range(1, 14):
+        await page.mouse.move(x0 + i * 14, y0 + (12 if i % 2 else -12), steps=2)
+    await page.mouse.up(); await page.wait_for_timeout(150)
 
 async def main():
     async with async_playwright() as p:
@@ -50,8 +60,10 @@ async def main():
                 await page.fill(f'#f_form_vehicles_{i}_{k}',v)
             await page.dispatch_event(f'#f_form_vehicles_{i}_depDate', 'change')
             await pick_ferry(page, i, 'arr'); await pick_ferry(page, i, 'dep')
+            await page.set_input_files(f'#decl_{i} input[type=file]', os.path.join(os.path.dirname(os.path.abspath(__file__)),'fx-dilosi.pdf')); await page.wait_for_timeout(400)
         await page.click('[data-action=next]'); await page.wait_for_timeout(200)
-        await page.check('input[data-bind="form.consent"]'); await page.click('[data-action=submit]'); await page.wait_for_timeout(1200)
+        await sign(page)
+        await page.check('input[data-bind="form.consent"]'); await page.click('[data-action=submit]'); await page.wait_for_timeout(1500)
         print('success:',await page.locator('.panel-confirm').count(),'acquires:',await page.evaluate('()=>window.__acquires'))
         await page.click('[data-action=newRequest]'); await page.wait_for_timeout(300)
         lab=await page.locator(f'.chip[data-date="{d2}"] .f').inner_text(); print('chip label after:',lab)
@@ -67,6 +79,8 @@ async def main():
         keys=await page.evaluate('()=>Object.keys(window.__store)'); print('store keys:',keys)
         req=await page.evaluate('()=>Object.entries(window.__store).filter(([k])=>k.startsWith("requests/"))[0][1]')
         print('request status',req['status'],'vehicles',len(req['vehicles']),'totals',req['totals'])
+        print('db-mode files: signature data', str(req['files']['signature']['data'])[:30], 'decl', req['vehicles'][0]['declaration']['name'], len(req['vehicles'][0]['declaration']['data']))
+        assert req['files']['signature']['data'].startswith('data:image/png') and req['vehicles'][0]['declaration']['data'].startswith('data:application/pdf')
         await b.close()
     print('ERRORS:',errors or 'none')
 asyncio.run(main())

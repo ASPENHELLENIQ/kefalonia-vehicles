@@ -1,3 +1,4 @@
+import os
 import asyncio, json, datetime, shutil, os
 from playwright.async_api import async_playwright
 # serve the real site folder (with config.js) from file://; the mock defines window.supabase before scripts run
@@ -17,6 +18,15 @@ async def pick_ferry(page, i, side, force_other=False):
     await page.fill(f'#f_form_vehicles_{i}_{side}Route', 'Κυλλήνη → Πόρος (χειροκίνητα)')
     await page.fill(f'#f_form_vehicles_{i}_{side}Time', '08:00' if side == 'arr' else '18:00')
     return 'other'
+
+async def sign(page):
+    sb = page.locator('#sigBox'); await sb.scroll_into_view_if_needed(); await page.wait_for_timeout(200)
+    box = await page.locator('#sigCanvas').bounding_box()
+    x0, y0 = box['x'] + 40, box['y'] + box['height'] / 2
+    await page.mouse.move(x0, y0); await page.mouse.down()
+    for i in range(1, 14):
+        await page.mouse.move(x0 + i * 14, y0 + (12 if i % 2 else -12), steps=2)
+    await page.mouse.up(); await page.wait_for_timeout(150)
 
 async def main():
     afm = valid_afm()
@@ -42,16 +52,39 @@ async def main():
             if i == 0:
                 await page.check(f'#f_form_vehicles_{i}_trailer'); await page.fill(f'#f_form_vehicles_{i}_trailerPlate', 'ρυμ 777')
             await pick_ferry(page, i, 'arr', force_other=(i == 1)); await pick_ferry(page, i, 'dep')
+        # step 3 without declarations → errors
+        await page.click('[data-action=next]'); await page.wait_for_timeout(300)
+        n_err = await page.locator('.upload.invalid').count(); print('declaration errors shown', n_err); assert n_err == 2
+        await page.set_input_files('#decl_0 input[type=file]', os.path.join(os.path.dirname(os.path.abspath(__file__)),'fx-dilosi.pdf')); await page.wait_for_timeout(300)
+        await page.set_input_files('#decl_1 input[type=file]', os.path.join(os.path.dirname(os.path.abspath(__file__)),'fx-dilosi.jpg')); await page.wait_for_timeout(600)
+        rows = await page.locator('.upload .file-row').count(); print('attached rows', rows); assert rows == 2
+        await page.click('#decl_0 ~ * [data-action=declText], [data-action=declText]') if False else None
         await page.screenshot(path='/home/claude/test/s2-step3.png', full_page=True)
-        await page.click('[data-action=next]'); await page.wait_for_timeout(200)
-        await page.check('input[data-bind="form.consent"]'); await page.click('[data-action=submit]'); await page.wait_for_timeout(1200)
+        await page.click('[data-action=next]'); await page.wait_for_timeout(300)
+        assert await page.locator('#sigCanvas').count() == 1, 'no signature canvas'
+        # submit without signature → error
+        await page.check('input[data-bind="form.consent"]'); await page.click('[data-action=submit]'); await page.wait_for_timeout(300)
+        assert await page.locator('#sigBox.invalid').count() == 1, 'signature error not shown'
+        await sign(page)
+        await page.click('[data-action=sigTab][data-tab=stamp]'); await page.wait_for_timeout(200)
+        await page.set_input_files('#stampPane input[type=file]', os.path.join(os.path.dirname(os.path.abspath(__file__)),'fx-sfragida.png')); await page.wait_for_timeout(600)
+        assert await page.locator('#stampPane .stamp-img').count() == 1, 'stamp preview missing'
+        await page.screenshot(path='/home/claude/test/s2b-step4.png', full_page=True)
+        if not await page.is_checked('input[data-bind="form.consent"]'): await page.check('input[data-bind="form.consent"]')
+        await page.click('[data-action=submit]'); await page.wait_for_timeout(2500)
         assert await page.locator('.panel-confirm').count() == 1, 'no confirm panel'
+        print('stored files', await page.evaluate('()=>[...window.__STORE.keys()]'))
+        assert await page.evaluate('()=>window.__STORE.size') == 4
         code = await page.locator('.panel-confirm .code').inner_text(); print('CODE', code)
         txt = await page.evaluate("()=>document.querySelector('#wizard').textContent"); assert 'Υποβλήθηκε' in txt
         print('notify calls:', await page.evaluate('()=>window.__fnCalls'))
         await page.screenshot(path='/home/claude/test/s3-success.png', full_page=True)
         # server-side state
         row = await page.evaluate('()=>window.__DB.requests[0]'); print('server row status', row['status'], 'totals', row['totals'], 'stages reset', row['vehicles'][0]['stages']['arrival'])
+        print('files', row['files'], 'decl', row['vehicles'][0]['declaration'])
+        assert row['files']['signature']['path'].endswith('/ypografi.png') and row['files']['stamp']['path'].endswith('/sfragida.jpg')
+        assert row['vehicles'][0]['declaration']['path'].endswith('oxima-1-ypeythyni-dilosi.pdf') and row['vehicles'][1]['declaration']['path'].endswith('oxima-2-ypeythyni-dilosi.jpg')
+        assert 'data' not in row['files']['signature'] and 'data' not in row['vehicles'][0]['declaration']
         # status lookup via rpc
         await page.click('[data-action=goStatus]'); await page.wait_for_timeout(500)
         assert await page.locator('.vcard').count() == 2, 'status lookup failed'
@@ -82,6 +115,11 @@ async def main():
         assert await page.locator('.sheet .stg.done').count() == 1
         await page.click('[data-action=sendMail]'); await page.wait_for_timeout(600)
         t = await page.locator('#toast').inner_text(); print('sendMail toast:', t)
+        # attachments in modal: signed links + signature/stamp images
+        links = await page.locator('.sheet .vline a[href^="blob:"]').count(); imgs = await page.locator('.sheet img.sig-img, .sheet img.stamp-img').count(); print('modal attachment links', links, 'images', imgs)
+        assert links == 2 and imgs == 2, 'attachments not shown in modal'
+        assert await page.locator('.sheet [data-action=printReq]').count() == 1
+        pre = await page.locator('.sheet pre').inner_text(); assert 'ΣΥΝΗΜΜΕΝΑ (4)' in pre, pre[-300:]
         await page.screenshot(path='/home/claude/test/s6-modal.png', full_page=True)
         await page.click('[data-action=closeModal]'); await page.wait_for_timeout(200)
         # capacity: set day d2 closed

@@ -21,6 +21,15 @@
       if (!/^KEF-\d{6}-[A-Z0-9]{4}$/.test(row.code)) throw err('BAD_CODE');
       if (!/^\d{9}$/.test(row.trader?.afm || '')) throw err('BAD_AFM');
       if (row.arrival_date < addDays(td, s.minLeadDays) || row.arrival_date > addDays(td, s.horizonDays)) throw err('BAD_DATE');
+      const pat = new RegExp('^' + row.code + '/[a-z0-9-]+\\.(pdf|jpg|jpeg|png|webp)$');
+      const has = p => !!p && pat.test(p) && STORE.has(p);
+      const files = row.files || {};
+      if (!has(files.signature?.path)) throw err('MISSING_SIGNATURE');
+      if (files.stamp && !has(files.stamp.path)) throw err('BAD_STAMP');
+      for (const v of row.vehicles) if (!has(v.declaration?.path)) throw err('MISSING_DECLARATION');
+      const strip = o => { if (!o) return null; const c = { ...o }; delete c.data; return c; };
+      row.files = { signature: strip(files.signature), stamp: strip(files.stamp) }; if (!row.files.stamp) delete row.files.stamp;
+      row.vehicles = row.vehicles.map(v => ({ ...v, declaration: strip(v.declaration) }));
       row.status = s.autoApprove ? 'approved' : 'submitted'; row.admin_note = ''; row.reject_reason = ''; row.demo = false; row.source = 'web';
       row.protocol_email = { status: 'pending', sentAt: '', by: '' };
       row.history = [{ at: new Date().toISOString(), by: 'έμπορος', action: 'Υποβολή αίτησης', note: '' }];
@@ -84,6 +93,13 @@
     return { data: null, error: { message: 'no fn' } };
   } };
   const channel = () => { const c = { on: () => c, subscribe: () => c }; return c; };
-  window.supabase = { createClient: () => ({ from: (t) => new Q(t), rpc, auth, functions, channel }) };
+  const STORE = new Map(); window.__STORE = STORE;
+  const storage = { from: (bucket) => ({
+    upload: async (path, blob, opts) => { if (bucket !== 'attachments') return { data: null, error: { message: 'Bucket not found', statusCode: '404' } }; if (!/^KEF-\d{6}-[A-Z0-9]{4}\/[a-z0-9-]+\.(pdf|jpg|jpeg|png|webp)$/.test(path)) return { data: null, error: { message: 'new row violates row-level security policy', statusCode: '403' } }; if (STORE.has(path)) return { data: null, error: { message: 'The resource already exists', statusCode: '409' } }; if (blob.size > 8388608) return { data: null, error: { message: 'The object exceeded the maximum allowed size', statusCode: '413' } }; STORE.set(path, { blob, type: opts?.contentType || blob.type }); return { data: { path }, error: null }; },
+    createSignedUrls: async (paths, exp) => { if (!isAdmin()) return { data: paths.map(p => ({ path: p, signedUrl: null, error: 'Object not found' })), error: null }; return { data: paths.map(p => ({ path: p, signedUrl: STORE.has(p) ? URL.createObjectURL(STORE.get(p).blob) : null })), error: null }; },
+    createSignedUrl: async (p, exp) => { if (!isAdmin() || !STORE.has(p)) return { data: null, error: { message: 'Object not found' } }; return { data: { signedUrl: URL.createObjectURL(STORE.get(p).blob) }, error: null }; },
+    download: async (p) => STORE.has(p) ? { data: STORE.get(p).blob, error: null } : { data: null, error: { message: 'Object not found' } },
+  }) };
+  window.supabase = { createClient: () => ({ from: (t) => new Q(t), rpc, auth, functions, channel, storage }) };
   window.__DB = DB;
 })();

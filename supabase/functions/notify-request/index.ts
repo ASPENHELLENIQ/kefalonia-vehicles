@@ -37,9 +37,40 @@ function protocolText(r: any) {
       `   Αναχώρηση: ${fmtD(v.depDate)} ${v.depRoute || "—"} ${v.depTime || ""}`.trimEnd());
   });
   const tt = r.totals || {};
-  L.push("", `ΣΥΝΟΛΟ ΖΩΩΝ: ${tt.animals ?? 0} (πρόβατα/αίγες ${tt.sheepGoats ?? 0}, αρνιά/ερίφια ${tt.lambsKids ?? 0})`, "",
-    `Υποβλήθηκε: ${fmtDT(r.created_at)} μέσω της ηλεκτρονικής υπηρεσίας δήλωσης οχημάτων.`);
+  L.push("", `ΣΥΝΟΛΟ ΖΩΩΝ: ${tt.animals ?? 0} (πρόβατα/αίγες ${tt.sheepGoats ?? 0}, αρνιά/ερίφια ${tt.lambsKids ?? 0})`);
+  const att = attachmentsOf(r);
+  if (att.length) L.push("", `ΣΥΝΗΜΜΕΝΑ (${att.length}): ` + att.map((a) => a.label).join(", "));
+  L.push("", `Υποβλήθηκε: ${fmtDT(r.created_at)} μέσω της ηλεκτρονικής υπηρεσίας δήλωσης οχημάτων.`);
   return L.join("\n");
+}
+
+type Att = { kind: string; label: string; path: string; filename: string };
+// deno-lint-ignore no-explicit-any
+function attachmentsOf(r: any): Att[] {
+  const out: Att[] = []; const vs = Array.isArray(r.vehicles) ? r.vehicles : [];
+  const ext = (p: string) => (p.match(/\.([a-z0-9]+)$/i) || [, "bin"])[1];
+  // deno-lint-ignore no-explicit-any
+  vs.forEach((v: any, i: number) => { const p = v?.declaration?.path; if (p) out.push({ kind: "declaration", label: `Υπεύθυνη δήλωση κτηνοτρόφου – όχημα ${i + 1} (${v.plate || ""})`, path: p, filename: `${r.code}-oxima-${i + 1}-ypeythyni-dilosi.${ext(p)}` }); });
+  const f = r.files || {};
+  if (f.signature?.path) out.push({ kind: "signature", label: "Υπογραφή εμπόρου", path: f.signature.path, filename: `${r.code}-ypografi.${ext(f.signature.path)}` });
+  if (f.stamp?.path) out.push({ kind: "stamp", label: "Σφραγίδα εμπόρου", path: f.stamp.path, filename: `${r.code}-sfragida.${ext(f.stamp.path)}` });
+  return out;
+}
+function b64(u: Uint8Array) { let s = ""; const CH = 0x8000; for (let i = 0; i < u.length; i += CH) s += String.fromCharCode.apply(null, Array.from(u.subarray(i, i + CH))); return btoa(s); }
+// Κατεβάζει τα συνημμένα από το Storage για να επισυναφθούν στο email (έως ~20 MB συνολικά)
+// deno-lint-ignore no-explicit-any
+async function loadAttachments(admin: any, r: any) {
+  const files: { filename: string; content: string }[] = []; const skipped: string[] = []; let total = 0;
+  for (const a of attachmentsOf(r)) {
+    try {
+      const { data, error } = await admin.storage.from("attachments").download(a.path);
+      if (error || !data) { skipped.push(a.label); continue; }
+      const u = new Uint8Array(await data.arrayBuffer());
+      if (total + u.length > 20 * 1024 * 1024) { skipped.push(a.label); continue; }
+      total += u.length; files.push({ filename: a.filename, content: b64(u) });
+    } catch { skipped.push(a.label); }
+  }
+  return { files, skipped };
 }
 
 // deno-lint-ignore no-explicit-any
@@ -114,7 +145,10 @@ Deno.serve(async (req: Request) => {
     }
     const cc = String(settings.ccEmails || "").split(/[,;\s]+/).map((x) => x.trim()).filter((x) => /.+@.+\..+/.test(x));
     const subject = `Δήλωση άφιξης οχήματος μεταφοράς ζώντων ζώων – ${code} – ${fmtD(r.arrival_date)}`;
-    const first = await sendMail(key, { from, to: [to], cc, subject, text: protocolText(r), reply_to: r.trader?.email || undefined });
+    const att = await loadAttachments(admin, r);
+    let text = protocolText(r);
+    if (att.skipped.length) text += `\n\nΔεν επισυνάφθηκαν (μέγεθος/σφάλμα): ${att.skipped.join(", ")} – διαθέσιμα στην εφαρμογή διαχείρισης.`;
+    const first = await sendMail(key, { from, to: [to], cc, subject, text, reply_to: r.trader?.email || undefined, attachments: att.files.length ? att.files : undefined });
     if (!first.ok) {
       await admin.from("requests").update({ protocol_email: { ...pe, status: "pending", error: `${first.status}: ${first.text}` } }).eq("code", code);
       return json({ sent: false, reason: "send_failed", detail: first.text }, 502);
