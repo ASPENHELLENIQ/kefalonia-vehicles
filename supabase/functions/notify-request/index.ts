@@ -12,6 +12,7 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
+const VERIFY: Record<string, string> = { verified: "επαληθεύτηκε στο gov.gr", partial: "επαληθεύτηκε στο gov.gr, με παρατηρήσεις", unverified: "δεν επαληθεύτηκε ακόμη", failed: "δεν έγινε δεκτή" };
 const STATUS: Record<string, string> = { submitted: "Υποβλήθηκε", approved: "Εγκρίθηκε", rejected: "Απορρίφθηκε", cancelled: "Ακυρώθηκε", completed: "Ολοκληρώθηκε" };
 const fmtD = (iso: string) => { const [y, m, d] = String(iso || "").slice(0, 10).split("-"); return d && m && y ? `${d}/${m}/${y}` : "—"; };
 const fmtDT = (ts: string) => ts ? new Date(ts).toLocaleString("el-GR", { timeZone: "Europe/Athens", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
@@ -34,7 +35,8 @@ function protocolText(r: any) {
       `   Κτηνοτρόφος παραλαβής: ${v.farmerName || "—"} | Κωδικός εκτροφής: ${v.farmCode || "—"}`,
       `   Ζώα: πρόβατα/αίγες ${n(v.sheepGoats)}, αρνιά/ερίφια ${n(v.lambsKids)}, σύνολο ${n(v.sheepGoats) + n(v.lambsKids)}`,
       `   Άφιξη: ${v.arrRoute || "—"} ${v.arrTime || ""}`.trimEnd(),
-      `   Αναχώρηση: ${fmtD(v.depDate)} ${v.depRoute || "—"} ${v.depTime || ""}`.trimEnd());
+      `   Αναχώρηση: ${fmtD(v.depDate)} ${v.depRoute || "—"} ${v.depTime || ""}`.trimEnd(),
+      `   Υπεύθυνη δήλωση κτηνοτρόφου: ${v.declaration ? (VERIFY[v.declaration.verify?.status] || "επισυνάπτεται") + (v.declaration.govCode ? ` (κωδ. gov.gr ${v.declaration.govCode})` : "") : "—"}`);
   });
   const tt = r.totals || {};
   L.push("", `ΣΥΝΟΛΟ ΖΩΩΝ: ${tt.animals ?? 0} (πρόβατα/αίγες ${tt.sheepGoats ?? 0}, αρνιά/ερίφια ${tt.lambsKids ?? 0})`);

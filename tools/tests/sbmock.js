@@ -25,8 +25,9 @@
       const has = p => !!p && pat.test(p) && STORE.has(p);
       const files = row.files || {};
       if (!has(files.signature?.path)) throw err('MISSING_SIGNATURE');
-      if (files.stamp && !has(files.stamp.path)) throw err('BAD_STAMP');
-      for (const v of row.vehicles) if (!has(v.declaration?.path)) throw err('MISSING_DECLARATION');
+      if (!has(files.stamp?.path)) throw err('MISSING_STAMP');
+      for (const v of row.vehicles) { if (!has(v.declaration?.path) || !/\.pdf$/.test(v.declaration.path)) throw err('MISSING_DECLARATION');
+        const gc = v.declaration?.govCode; if (gc && DB.requests.some(r => r.code !== row.code && ['submitted', 'approved', 'completed'].includes(r.status) && (r.vehicles || []).some(x => x.declaration?.govCode === gc))) throw err('DECLARATION_REUSED'); }
       const strip = o => { if (!o) return null; const c = { ...o }; delete c.data; return c; };
       row.files = { signature: strip(files.signature), stamp: strip(files.stamp) }; if (!row.files.stamp) delete row.files.stamp;
       row.vehicles = row.vehicles.map(v => ({ ...v, declaration: strip(v.declaration) }));
@@ -58,7 +59,7 @@
       const canRead = this.table === 'capacity' || isAdmin();
       try {
         if (this.op === 'select') { if (!canRead) return { data: this.single ? null : [], error: null }; const rows = t.filter(match).map(clone); return { data: this.single ? (rows[0] || null) : rows, error: null }; }
-        if (this.op === 'insert') { if (this.table === 'requests') { const row = prepareInsert(clone(this.payload)); t.push(row); window.__sbWrites = (window.__sbWrites || 0) + 1; return { data: null, error: null }; } if (!isAdmin()) return { data: null, error: { message: 'new row violates row-level security policy' } }; t.push(clone(this.payload)); return { data: null, error: null }; }
+        if (this.op === 'insert') { if (this.table === 'requests') { if (!isAdmin()) return { data: null, error: { message: 'new row violates row-level security policy for table "requests"' } }; const row = prepareInsert(clone(this.payload)); t.push(row); window.__sbWrites = (window.__sbWrites || 0) + 1; return { data: null, error: null }; } if (!isAdmin()) return { data: null, error: { message: 'new row violates row-level security policy' } }; t.push(clone(this.payload)); return { data: null, error: null }; }
         if (!isAdmin()) return { data: null, error: { message: 'permission denied (RLS)' } };
         if (this.op === 'update') { t.filter(match).forEach(r => { Object.assign(r, clone(this.payload)); if (this.table === 'requests') { r.updated_at = new Date().toISOString(); r.totals = totals(r.vehicles); } }); return { data: null, error: null }; }
         if (this.op === 'upsert') { const p = clone(this.payload); const key = this.table === 'capacity' ? 'date' : 'code'; const i = t.findIndex(r => r[key] === p[key]); if (i >= 0) Object.assign(t[i], p); else t.push(p); return { data: null, error: null }; }
@@ -84,6 +85,28 @@
   };
   const functions = { invoke: async (name, { body }) => {
     window.__fnCalls = (window.__fnCalls || []); window.__fnCalls.push({ name, body });
+    if (name === 'verify-request') {
+      // Μίμηση της συνάρτησης: η «ανάγνωση» του PDF γίνεται από το όνομα αρχείου (yd-ok*, yd-bad*, yd-reused*)
+      const verdict = (fname, expected) => {
+        const n = String(fname || '').toLowerCase(); const code = 'TEST' + n.replace(/[^a-z0-9]/g, '').toUpperCase().padEnd(16, '0').slice(0, 16);
+        const base = { status: 'verified', ok: true, code, checkedAt: new Date().toISOString(), govgr: { status: 'verified', http: 200 }, match: { afm: true, traderName: true, farmer: true, farmCode: true, plate: true, animals: true, date: true }, problems: [], warnings: [], pages: 1 };
+        if (!n.endsWith('.pdf')) return { ...base, status: 'failed', ok: false, govgr: { status: 'skipped' }, problems: ['Το αρχείο δεν είναι PDF.'] };
+        if (n.includes('yd-bad')) return { ...base, status: 'failed', ok: false, govgr: { status: 'not_found', http: 404 }, match: { ...base.match, farmCode: false }, problems: ['Ο κωδικός επαλήθευσης δεν βρέθηκε στο gov.gr. Το έγγραφο δεν είναι έγκυρο.', 'Η δήλωση δεν αναφέρει τον κωδικό εκτροφής ' + (expected?.farmCode || '') + '.'] };
+        if (n.includes('yd-partial')) return { ...base, status: 'partial', match: { ...base.match, plate: false }, warnings: ['Δεν βρέθηκε ο αριθμός κυκλοφορίας του οχήματος στη δήλωση.'] };
+        const used = DB.requests.some(r => ['submitted', 'approved', 'completed'].includes(r.status) && (r.vehicles || []).some(v => v.declaration?.govCode === code));
+        if (used) return { ...base, status: 'failed', ok: false, problems: ['Η ίδια υπεύθυνη δήλωση έχει ήδη χρησιμοποιηθεί σε άλλη αίτηση.'] };
+        return base;
+      };
+      if (body instanceof FormData) { const f = body.get('file'); let exp = {}; try { exp = JSON.parse(body.get('expected') || '{}'); } catch (e) { } await new Promise(r => setTimeout(r, 150)); return { data: { action: 'check', ...verdict(f && f.name, exp) }, error: null }; }
+      if (body.action === 'submit') { const row = clone(body.request); const probs = []; const seen = new Set();
+        row.vehicles = (row.vehicles || []).map((v, i) => { const st = STORE.get(v.declaration?.path); const ver = st ? verdict(st.blob?.name || v.declaration?.name, { farmCode: v.farmCode }) : { status: 'failed', ok: false, problems: ['Το αρχείο της δήλωσης δεν βρέθηκε.'], warnings: [] }; if (seen.has(ver.code)) { ver.ok = false; ver.status = 'failed'; ver.problems = [...ver.problems, 'Η ίδια δήλωση χρησιμοποιήθηκε για δύο οχήματα της αίτησης.']; } seen.add(ver.code); if (!ver.ok) probs.push({ vehicle: i, problems: ver.problems, warnings: ver.warnings }); return { ...v, declaration: { ...v.declaration, govCode: ver.code, sha256: 'sha-' + ver.code, verify: ver } }; });
+        if (probs.length) { const e = { message: 'DECLARATION', context: { json: async () => ({ error: 'DECLARATION', problems: probs }) } }; return { data: null, error: e }; }
+        try { const saved = prepareInsert(row); DB.requests.push(saved); window.__sbWrites = (window.__sbWrites || 0) + 1; return { data: { action: 'submit', row: clone(saved) }, error: null }; }
+        catch (e) { return { data: null, error: { message: e.message, context: { json: async () => ({ error: 'DB', detail: e.message, code: (String(e.message).match(/[A-Z_]{6,}/) || [])[0] || '' }) } } }; }
+      }
+      if (body.action === 'recheck') { if (!isAdmin()) return { data: null, error: { message: 'NOT_ALLOWED' } }; const r = DB.requests.find(x => x.code === body.code); if (!r) return { data: null, error: { message: 'NOT_FOUND' } }; r.vehicles = r.vehicles.map(v => v.declaration?.path ? { ...v, declaration: { ...v.declaration, verify: verdict(STORE.get(v.declaration.path)?.blob?.name || v.declaration.name, { farmCode: v.farmCode }) } } : v); window.__rechecks = (window.__rechecks || 0) + 1; return { data: { action: 'recheck' }, error: null }; }
+      return { data: null, error: { message: 'BAD_ACTION' } };
+    }
     if (name === 'notify-request') { const r = DB.requests.find(x => x.code === body.code); if (!r) return { data: null, error: { message: 'NOT_FOUND' } }; r.protocol_email = { ...r.protocol_email, status: 'pending', error: 'no_mail_config' }; return { data: { sent: false, reason: 'no_mail_config' }, error: null }; }
     if (name === 'manage-admins') { if (!isAdmin()) return { data: null, error: { message: 'UNAUTHORIZED' } }; const a = body.action;
       if (a === 'create') { if (USERS[body.email]) return { data: { error: 'User already registered' }, error: null }; const id = 'u-' + (Object.keys(USERS).length + 1); USERS[body.email] = { id, password: body.password }; DB.admin_profiles.push({ user_id: id, email: body.email, name: body.name || body.email, created_at: new Date().toISOString(), created_by: session.user.email }); return { data: { ok: true, user_id: id }, error: null }; }

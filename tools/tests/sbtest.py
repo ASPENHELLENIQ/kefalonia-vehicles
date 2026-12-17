@@ -55,8 +55,19 @@ async def main():
         # step 3 without declarations → errors
         await page.click('[data-action=next]'); await page.wait_for_timeout(300)
         n_err = await page.locator('.upload.invalid').count(); print('declaration errors shown', n_err); assert n_err == 2
-        await page.set_input_files('#decl_0 input[type=file]', os.path.join(os.path.dirname(os.path.abspath(__file__)),'fx-dilosi.pdf')); await page.wait_for_timeout(300)
-        await page.set_input_files('#decl_1 input[type=file]', os.path.join(os.path.dirname(os.path.abspath(__file__)),'fx-dilosi.jpg')); await page.wait_for_timeout(600)
+        # photo instead of PDF → refused client-side
+        await page.set_input_files('#decl_0 input[type=file]', os.path.join(os.path.dirname(os.path.abspath(__file__)),'fx-dilosi.jpg')); await page.wait_for_timeout(400)
+        assert await page.locator('#decl_0 .file-row').count() == 0, 'jpg should be refused'
+        # bad declaration → gov.gr check fails, next blocked
+        await page.set_input_files('#decl_0 input[type=file]', os.path.join(os.path.dirname(os.path.abspath(__file__)),'yd-bad.pdf')); await page.wait_for_timeout(700)
+        vt = await page.locator('#decl_0 .verify').inner_text(); print('bad check:', vt[:80]); assert 'Δεν έγινε δεκτή' in vt and 'δεν βρέθηκε στο gov.gr' in vt
+        await page.click('[data-action=next]'); await page.wait_for_timeout(300)
+        assert await page.locator('#decl_0.invalid').count() == 1 and 'Βήμα 3' in await page.locator('.wiz-prog .cap').inner_text(), 'bad declaration must block'
+        await page.click('#decl_0 [data-action=fileClear]'); await page.wait_for_timeout(200)
+        await page.set_input_files('#decl_0 input[type=file]', os.path.join(os.path.dirname(os.path.abspath(__file__)),'yd-ok.pdf')); await page.wait_for_timeout(700)
+        vt = await page.locator('#decl_0 .verify').inner_text(); print('ok check:', vt[:60]); assert 'Επαληθεύτηκε στο gov.gr' in vt
+        await page.set_input_files('#decl_1 input[type=file]', os.path.join(os.path.dirname(os.path.abspath(__file__)),'yd-partial.pdf')); await page.wait_for_timeout(700)
+        vt = await page.locator('#decl_1 .verify').inner_text(); assert 'παρατηρήσεις' in vt and 'αριθμός κυκλοφορίας' in vt
         rows = await page.locator('.upload .file-row').count(); print('attached rows', rows); assert rows == 2
         await page.click('#decl_0 ~ * [data-action=declText], [data-action=declText]') if False else None
         await page.screenshot(path='/home/claude/test/s2-step3.png', full_page=True)
@@ -66,6 +77,9 @@ async def main():
         await page.check('input[data-bind="form.consent"]'); await page.click('[data-action=submit]'); await page.wait_for_timeout(300)
         assert await page.locator('#sigBox.invalid').count() == 1, 'signature error not shown'
         await sign(page)
+        # signature only → stamp error
+        await page.click('[data-action=submit]'); await page.wait_for_timeout(300)
+        assert await page.locator('#sigBox.invalid').count() == 1 and 'Σφραγίδα ✗' in await page.locator('.stabs').inner_text(), 'stamp must be mandatory'
         await page.click('[data-action=sigTab][data-tab=stamp]'); await page.wait_for_timeout(200)
         await page.set_input_files('#stampPane input[type=file]', os.path.join(os.path.dirname(os.path.abspath(__file__)),'fx-sfragida.png')); await page.wait_for_timeout(600)
         assert await page.locator('#stampPane .stamp-img').count() == 1, 'stamp preview missing'
@@ -75,6 +89,9 @@ async def main():
         assert await page.locator('.panel-confirm').count() == 1, 'no confirm panel'
         print('stored files', await page.evaluate('()=>[...window.__STORE.keys()]'))
         assert await page.evaluate('()=>window.__STORE.size') == 4
+        calls = await page.evaluate('()=>window.__fnCalls.map(c=>c.name+":"+(c.body&&c.body.action||"form"))'); print('function calls', calls)
+        assert 'verify-request:submit' in calls and calls.count('verify-request:form') == 3
+        succ = await page.locator('#wizard').inner_text(); assert 'Επαληθεύτηκε στο gov.gr' in succ, 'success page lacks verification'
         code = await page.locator('.panel-confirm .code').inner_text(); print('CODE', code)
         txt = await page.evaluate("()=>document.querySelector('#wizard').textContent"); assert 'Υποβλήθηκε' in txt
         print('notify calls:', await page.evaluate('()=>window.__fnCalls'))
@@ -83,7 +100,8 @@ async def main():
         row = await page.evaluate('()=>window.__DB.requests[0]'); print('server row status', row['status'], 'totals', row['totals'], 'stages reset', row['vehicles'][0]['stages']['arrival'])
         print('files', row['files'], 'decl', row['vehicles'][0]['declaration'])
         assert row['files']['signature']['path'].endswith('/ypografi.png') and row['files']['stamp']['path'].endswith('/sfragida.jpg')
-        assert row['vehicles'][0]['declaration']['path'].endswith('oxima-1-ypeythyni-dilosi.pdf') and row['vehicles'][1]['declaration']['path'].endswith('oxima-2-ypeythyni-dilosi.jpg')
+        assert row['vehicles'][0]['declaration']['path'].endswith('oxima-1-ypeythyni-dilosi.pdf') and row['vehicles'][1]['declaration']['path'].endswith('oxima-2-ypeythyni-dilosi.pdf')
+        assert row['vehicles'][0]['declaration']['verify']['status'] == 'verified' and row['vehicles'][1]['declaration']['verify']['status'] == 'partial' and row['vehicles'][0]['declaration']['govCode'].startswith('TEST')
         assert 'data' not in row['files']['signature'] and 'data' not in row['vehicles'][0]['declaration']
         # status lookup via rpc
         await page.click('[data-action=goStatus]'); await page.wait_for_timeout(500)
@@ -119,6 +137,9 @@ async def main():
         links = await page.locator('.sheet .vline a[href^="blob:"]').count(); imgs = await page.locator('.sheet img.sig-img, .sheet img.stamp-img').count(); print('modal attachment links', links, 'images', imgs)
         assert links == 2 and imgs == 2, 'attachments not shown in modal'
         assert await page.locator('.sheet [data-action=printReq]').count() == 1
+        assert await page.locator('.sheet .verify').count() == 2, 'verification boxes missing in modal'
+        await page.click('.sheet [data-action=recheck]'); await page.wait_for_timeout(800)
+        assert await page.evaluate('()=>window.__rechecks') == 1
         pre = await page.locator('.sheet pre').inner_text(); assert 'ΣΥΝΗΜΜΕΝΑ (4)' in pre, pre[-300:]
         await page.screenshot(path='/home/claude/test/s6-modal.png', full_page=True)
         await page.click('[data-action=closeModal]'); await page.wait_for_timeout(200)

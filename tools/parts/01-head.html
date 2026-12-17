@@ -54,6 +54,11 @@ button,input,select,textarea{font:inherit;color:inherit}
 .sig-img{max-width:100%;max-height:140px;border:1px solid var(--line);background:#fff;padding:4px}
 .stamp-img{max-width:240px;max-height:240px;border:1px solid var(--line);background:#fff;padding:4px}
 .att-list{display:grid;gap:6px}
+.verify{display:grid;gap:4px;padding:10px 12px;border-left:5px solid var(--border);background:#fff;font-size:14px}
+.verify.ok{border-left-color:var(--ok);background:var(--ok-soft)}.verify.warn{border-left-color:var(--sun);background:var(--warn-soft)}.verify.bad{border-left-color:var(--bad);background:#fbe9e9}
+.verify .vp{color:var(--bad);font-weight:700}.verify .vw{color:var(--warn)}
+.verify .vm{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;margin-top:2px}.verify .vm .y{color:var(--ok);font-weight:700}.verify .vm .n{color:var(--bad);font-weight:700}
+.verify .spin.dark{vertical-align:middle;margin-right:6px}
 .vline a svg,.linkish svg,.kv dd svg{width:16px;height:16px;vertical-align:-3px}
 .att-list a{font-weight:700}
 #printSheet{display:none}

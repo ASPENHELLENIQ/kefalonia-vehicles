@@ -138,7 +138,7 @@ async def main():
             await page.dispatch_event(f'#f_form_vehicles_{i}_depDate', 'change')
             d = await pick_ferry(page, i, 'dep')
             print('vehicle', i, 'ferries', a, d)
-            await page.set_input_files(f'#decl_{i} input[type=file]', os.path.join(os.path.dirname(os.path.abspath(__file__)),'fx-dilosi.pdf') if i == 0 else os.path.join(os.path.dirname(os.path.abspath(__file__)),'fx-dilosi.jpg')); await page.wait_for_timeout(500)
+            await page.set_input_files(f'#decl_{i} input[type=file]', os.path.join(os.path.dirname(os.path.abspath(__file__)),'yd-ok.pdf') if i == 0 else os.path.join(os.path.dirname(os.path.abspath(__file__)),'yd-ok2.pdf')); await page.wait_for_timeout(500)
         assert await page.locator('#arrman_1').is_visible() and await page.locator('#arrman_0').is_hidden(), 'manual ferry block visibility wrong'
         tot = await page.locator('#tot_0').inner_text()
         tall = await page.locator('#totAll').inner_text()
